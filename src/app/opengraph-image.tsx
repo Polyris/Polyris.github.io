@@ -105,7 +105,7 @@ export default function Image() {
           display: "flex",
         }}
       >
-        polyris.dev
+        polyris.io
       </div>
     </div>,
     { ...size },
