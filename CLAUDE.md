@@ -119,6 +119,12 @@ Dagster, etc.) by name in any user-facing copy. Describe the problem space in ne
 cost _model_: event-driven, pay-per-transition, scales to zero. Specific numbers belong in
 the architecture docs, not the marketing site.
 
+**Rule 15 — Product facts come from `../polyris`, not from memory.** Code samples
+(`src/lib/dag-code.ts`), mock CLI output, architecture diagrams and links into the polyris
+repo must match the current release: decorator names from `docs/features/DSL.md`, CLI lines
+from `polyris/deploy.py`, the run model from `docs/architecture/ARCHITECTURE.md`, README
+anchors from the README's headings. When polyris ships a minor release, re-check them.
+
 ---
 
 ## React component rules

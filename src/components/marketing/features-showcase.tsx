@@ -349,7 +349,7 @@ export function FeaturesShowcase({ highlighted }: { highlighted: string }) {
                 <TabPanel
                   label="Deploy"
                   heading="Deploy with one command."
-                  body="Once the shared infrastructure is installed, polyris-deploy reads your DAG, generates a CloudFormation template, and deploys your state machine and schedule. The setup guide covers first-time AWS installation."
+                  body="Install the platform in your AWS account once with polyris-up: one command, about 5–6 minutes, no SAM CLI or Node.js. Then polyris-deploy reads your DAG, generates a CloudFormation template, and deploys your state machine and schedule."
                   link="https://github.com/Polyris/polyris/blob/main/docs/getting-started/QUICKSTART.md"
                   linkLabel="Follow the AWS setup guide"
                   visual={
@@ -367,10 +367,11 @@ export function FeaturesShowcase({ highlighted }: { highlighted: string }) {
                         <div className="mt-3 border-t border-white/10 pt-3 opacity-60">
                           ── Deploy target ─────────────────────────────────────────────
                         </div>
-                        <div className="opacity-80">{"   dag:            "}daily-analytics</div>
-                        <div className="opacity-80">{"   stage:          "}prod</div>
+                        <div className="opacity-80">{"   dag:             "}daily-analytics</div>
+                        <div className="opacity-80">{"   stage:           "}prod</div>
+                        <div className="opacity-80">{"   platform stack:  "}acme-prod</div>
                         <div className="mt-3 opacity-70">
-                          Reading SAM stack outputs from &apos;acme-prod&apos;...
+                          Reading platform stack outputs from acme-prod...
                         </div>
                         <div className="opacity-70">
                           Generating CloudFormation template for: daily-analytics
@@ -379,13 +380,10 @@ export function FeaturesShowcase({ highlighted }: { highlighted: string }) {
                           Deploying stack: acme-prod-polyris-daily-analytics
                         </div>
                         <div className="mt-2 text-green-400">
-                          {"  CREATE_COMPLETE          "}AWS::StepFunctions::StateMachine
+                          ✅ daily-analytics deployed successfully!
                         </div>
-                        <div className="text-green-400">
-                          {"  CREATE_COMPLETE          "}AWS::Scheduler::Schedule
-                        </div>
-                        <div className="mt-2 text-green-400">
-                          ✅ Pipeline deployed successfully!
+                        <div className="mt-2 opacity-70">
+                          Open the Polyris console to view and trigger your pipeline.
                         </div>
                       </div>
                     </Card>

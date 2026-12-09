@@ -156,7 +156,7 @@ function PipelineFlow() {
             <>
               <div className="mt-1 text-green-400">
                 <Check className="mr-1 inline h-3 w-3" />
-                Pipeline deployed successfully.
+                daily-analytics deployed successfully!
               </div>
               <div className="mt-1 flex items-center gap-1.5">
                 <Spinner />
@@ -169,7 +169,7 @@ function PipelineFlow() {
             <>
               <div className="mt-1 text-green-400">
                 <Check className="mr-1 inline h-3 w-3" />
-                Pipeline deployed successfully.
+                daily-analytics deployed successfully!
               </div>
               <div className="text-green-400">
                 <Check className="mr-1 inline h-3 w-3" />

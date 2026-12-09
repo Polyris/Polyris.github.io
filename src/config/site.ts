@@ -6,7 +6,7 @@ export const siteConfig = {
   github: "https://github.com/Polyris/polyris",
   docs: "https://github.com/Polyris/polyris/tree/main/docs",
   quickstart: "https://github.com/Polyris/polyris/blob/main/docs/getting-started/QUICKSTART.md",
-  tryItNow: "https://github.com/Polyris/polyris#try-it-now",
+  tryItNow: "https://github.com/Polyris/polyris#try-it-locally-no-aws",
   install:
     "curl -fsSL https://github.com/Polyris/polyris/releases/latest/download/install.sh | bash",
   nav: [

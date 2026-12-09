@@ -75,7 +75,7 @@ function ServerlessVisual() {
       <div className="p-5">
         <DiagramNode
           label="EventBridge Schedule"
-          sub="cron trigger  →  fires on schedule, no always-on process"
+          sub="starts the pipeline on schedule  ·  no always-on process"
           accent="border-l-yellow-500/70"
           isActive={step === 0}
         >
@@ -88,16 +88,16 @@ function ServerlessVisual() {
         <DiagramArrow isActive={step === 1} />
 
         <DiagramNode
-          label="Pipeline Step Function"
-          sub="runs tasks in DAG order  ·  checks trigger rules  ·  manages tokens"
+          label="Dispatcher  (Lambda)"
+          sub="wakes on each state change  ·  checks dependencies + trigger rules"
           accent="border-l-brand"
           isActive={step === 1}
         />
 
         <DiagramArrow isActive={step === 2} />
 
-        <DiagramNode label="run_task helper SFN  (one per task)" isActive={step === 2}>
-          <p className="text-muted-foreground mt-1 font-mono text-[10px]">dispatches to →</p>
+        <DiagramNode label="run_task  (one execution per task)" isActive={step === 2}>
+          <p className="text-muted-foreground mt-1 font-mono text-[10px]">runs the work in →</p>
           <div className="mt-1.5 flex flex-wrap gap-1">
             {[
               { l: "Lambda", c: "text-blue-400" },
@@ -106,6 +106,7 @@ function ServerlessVisual() {
               { l: "ECS", c: "text-orange-400" },
               { l: "Batch", c: "text-pink-400" },
               { l: "EMR", c: "text-yellow-500" },
+              { l: "Step Functions", c: "text-rose-400" },
             ].map(({ l, c }) => (
               <span key={l} className={`font-mono text-[10px] font-semibold ${c}`}>
                 {l}
@@ -133,7 +134,7 @@ function ServerlessVisual() {
           >
             <p className="text-foreground font-mono text-[10px] font-semibold">ON SUCCESS</p>
             <p className="text-muted-foreground mt-0.5 font-mono text-[10px]">
-              notify deps → next task
+              wakes dispatcher → next tasks
             </p>
           </div>
           <div
@@ -145,7 +146,7 @@ function ServerlessVisual() {
           >
             <p className="text-foreground font-mono text-[10px] font-semibold">ON FAILURE</p>
             <p className="text-muted-foreground mt-0.5 font-mono text-[10px]">
-              pause · wait for decision
+              run waits for your decision
             </p>
           </div>
         </div>
@@ -350,8 +351,10 @@ export function GetStartedSection() {
             </Button>
           </div>
           <p className="text-muted-foreground mt-4 text-sm">
-            Local exploration needs Python 3.11+, with no AWS account required. Allow about 30–45
-            minutes for first-time AWS setup.
+            Local exploration needs Python 3.11+, with no AWS account required. Installing the
+            platform in your AWS account is one command,{" "}
+            <code className="text-foreground font-mono">polyris-up</code>, and takes about 5–6
+            minutes.
           </p>
         </div>
       </div>
