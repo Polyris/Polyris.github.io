@@ -114,10 +114,11 @@ components composing shadcn primitives — not a design system.
 Dagster, etc.) by name in any user-facing copy. Describe the problem space in neutral terms
 ("traditional orchestrators", "always-on schedulers") without naming the vendor.
 
-**Rule 7 — No specific cost promises.** Never publish concrete pricing claims ("~$8/month",
-"$350/month") in copy — these become outdated and read as guarantees. Instead describe the
-cost _model_: event-driven, pay-per-transition, scales to zero. Specific numbers belong in
-the architecture docs, not the marketing site.
+**Rule 7 — Cost figures come only from the polyris README.** Publish an estimate only
+as the polyris README's _Cost_ section states it, with its "as of" date and labeled an
+estimate (`ORCHESTRATION_ESTIMATE` and `ESTIMATE_AS_OF` in `features.tsx`). Do not compute
+figures in code, do not invent scenarios, and do not claim "free" or "within the AWS Free
+Tier". When the README's numbers change, update the constants in the same change.
 
 **Rule 15 — Product facts come from `../polyris`, not from memory.** Code samples
 (`src/lib/dag-code.ts`), mock CLI output, architecture diagrams and links into the polyris

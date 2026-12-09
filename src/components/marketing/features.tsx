@@ -159,19 +159,16 @@ function ServerlessVisual() {
   )
 }
 
-const FREE_TIER_TRANSITIONS = 4_000
-const COMPLEX_PIPELINE_TRANSITIONS = 342
-const DAILY_RUNS_PER_MONTH = 30
-const COMPLEX_MONTHLY_TRANSITIONS = COMPLEX_PIPELINE_TRANSITIONS * DAILY_RUNS_PER_MONTH
-const SFN_COST_PER_TRANSITION = 0.000025
-const COMPLEX_MONTHLY_COST = (
-  Math.max(0, COMPLEX_MONTHLY_TRANSITIONS - FREE_TIER_TRANSITIONS) * SFN_COST_PER_TRANSITION
-).toFixed(2)
+const COST_BREAKDOWN_URL = "https://github.com/Polyris/polyris#cost"
+// Copied from the polyris README, section Cost. Update both together (CLAUDE.md, Rule 7).
+const ORCHESTRATION_ESTIMATE = "~$2–4"
+const ESTIMATE_AS_OF = "November 2026"
 
 const paysFor = [
   "Step Functions state transitions",
-  "AWS task execution and service usage",
+  "Lambda invocations that coordinate tasks",
   "DynamoDB reads, writes, and storage",
+  "CloudWatch Logs",
 ]
 
 const doesNotPayFor = [
@@ -280,33 +277,34 @@ export function CostSection() {
           <div className="grid grid-cols-2 gap-6 sm:gap-12">
             <div>
               <p className="text-muted-foreground mb-3 text-xs font-medium">
-                Simple pipeline · 3 tasks · daily
+                10 pipelines · ~10 tasks each · daily
               </p>
-              <p className="text-foreground text-4xl font-bold">Free</p>
-              <p className="text-muted-foreground mt-1 text-sm">within AWS Free Tier</p>
+              <p className="text-foreground text-4xl font-bold">{ORCHESTRATION_ESTIMATE}</p>
+              <p className="text-muted-foreground mt-1 text-sm">per month in orchestration</p>
             </div>
             <div>
               <p className="text-muted-foreground mb-3 text-xs font-medium">
-                Complex pipeline · 10 tasks · daily
+                A task that waits an hour vs. one minute
               </p>
-              <p className="text-foreground text-4xl font-bold">~${COMPLEX_MONTHLY_COST}</p>
-              <p className="text-muted-foreground mt-1 text-sm">per month in orchestration</p>
+              <p className="text-foreground text-4xl font-bold">Same</p>
+              <p className="text-muted-foreground mt-1 text-sm">orchestration cost, roughly</p>
             </div>
           </div>
           <p className="text-muted-foreground/60 border-border/40 mt-6 border-t pt-4 text-xs">
-            Orchestration cost only. Lambda, Glue, Athena, and other pipeline services billed at
-            standard AWS rates — most fall within the AWS Free Tier for typical usage.
+            Orchestration only: Step Functions, Lambda, DynamoDB, and CloudWatch Logs. Cost grows
+            with the steps of a run, not with how long they take. Estimates at AWS list prices in
+            us-east-1 as of {ESTIMATE_AS_OF}.
           </p>
         </Card>
 
         <p className="text-muted-foreground/60 mt-4 text-center text-xs">
-          Storage, logs, and charges for the services Polyris invokes (Lambda, Glue, Athena, etc.)
-          apply separately under their own pricing.
+          Your own jobs — Glue, Lambda, containers, queries — bill separately at standard AWS rates.
+          Polyris adds no percentage on top.
         </p>
 
         <div className="mt-6 text-center">
           <Link
-            href="https://github.com/Polyris/polyris/blob/main/docs/architecture/ARCHITECTURE.md#cost-model"
+            href={COST_BREAKDOWN_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="text-foreground hover:text-brand inline-flex items-center text-sm font-medium transition-colors"
