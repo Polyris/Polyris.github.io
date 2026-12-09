@@ -215,8 +215,9 @@ export function Hero() {
 
             <p className="text-muted-foreground text-lg">
               Polyris is an open-source data pipeline orchestrator for AWS teams. Define workflows
-              in Python and deploy them as Step Functions in your own account. Coordinate your AWS
-              jobs and monitor runs from one console.
+              in Python and deploy them as Step Functions in your own account. When a task fails,
+              the run waits for your decision — retry, skip, or mark it done — and continues where
+              it stopped.
             </p>
 
             <div className="flex flex-wrap gap-x-6 gap-y-2">

@@ -199,7 +199,8 @@ export function Features() {
               <p className="text-muted-foreground text-sm">
                 <strong className="text-foreground">Bring your AWS jobs together.</strong>{" "}
                 Coordinate Lambda, Glue, Athena, ECS, Batch, EMR, and nested Step Functions with
-                Python dependencies and trigger rules.
+                Python dependencies and trigger rules, or start a pipeline when another one produces
+                the data it needs.
               </p>
               <p className="text-muted-foreground text-sm">
                 <strong className="text-foreground">Validate before you deploy.</strong> Check your
