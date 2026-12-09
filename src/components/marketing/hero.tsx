@@ -156,7 +156,7 @@ function PipelineFlow() {
             <>
               <div className="mt-1 text-green-400">
                 <Check className="mr-1 inline h-3 w-3" />
-                Pipeline deployed successfully.
+                daily-analytics deployed successfully!
               </div>
               <div className="mt-1 flex items-center gap-1.5">
                 <Spinner />
@@ -169,7 +169,7 @@ function PipelineFlow() {
             <>
               <div className="mt-1 text-green-400">
                 <Check className="mr-1 inline h-3 w-3" />
-                Pipeline deployed successfully.
+                daily-analytics deployed successfully!
               </div>
               <div className="text-green-400">
                 <Check className="mr-1 inline h-3 w-3" />
@@ -215,8 +215,9 @@ export function Hero() {
 
             <p className="text-muted-foreground text-lg">
               Polyris is an open-source data pipeline orchestrator for AWS teams. Define workflows
-              in Python and deploy them as Step Functions in your own account. Coordinate your AWS
-              jobs and monitor runs from one console.
+              in Python and deploy them as Step Functions in your own account. When a task fails,
+              the run waits for your decision — retry, skip, or mark it done — and continues where
+              it stopped.
             </p>
 
             <div className="flex flex-wrap gap-x-6 gap-y-2">
@@ -233,6 +234,7 @@ export function Hero() {
 
             <div className="flex flex-col gap-3 sm:flex-row">
               <Button
+                nativeButton={false}
                 size="lg"
                 render={
                   <Link href={siteConfig.tryItNow} target="_blank" rel="noopener noreferrer" />
@@ -242,6 +244,7 @@ export function Hero() {
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
               <Button
+                nativeButton={false}
                 variant="outline"
                 size="lg"
                 render={
