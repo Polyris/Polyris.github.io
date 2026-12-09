@@ -130,6 +130,11 @@ anchors from the README's headings. When polyris ships a minor release, re-check
 
 ## React component rules
 
+**Rule 16 — A `Button` that renders a link sets `nativeButton={false}`.**
+shadcn's `Button` is Base UI's, which expects a native `<button>`. With
+`render={<Link … />}` it renders an `<a>`, and Base UI warns in the console
+unless the Button says so: `<Button nativeButton={false} render={<Link … />}>`.
+
 **Rule 8 — Clean up all timers.**
 Every `setTimeout` or `setInterval` inside a component must be stored in a
 `useRef` and cancelled in a `useEffect` cleanup. Also cancel before scheduling

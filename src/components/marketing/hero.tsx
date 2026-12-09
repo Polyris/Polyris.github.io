@@ -234,6 +234,7 @@ export function Hero() {
 
             <div className="flex flex-col gap-3 sm:flex-row">
               <Button
+                nativeButton={false}
                 size="lg"
                 render={
                   <Link href={siteConfig.tryItNow} target="_blank" rel="noopener noreferrer" />
@@ -243,6 +244,7 @@ export function Hero() {
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
               <Button
+                nativeButton={false}
                 variant="outline"
                 size="lg"
                 render={
