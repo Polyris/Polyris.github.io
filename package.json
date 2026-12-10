@@ -2,6 +2,9 @@
   "name": "polyris-app-test",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": "^22.15.0 || >=23.5.0"
+  },
   "scripts": {
     "predev": "npm run docs:prepare",
     "dev": "next dev",

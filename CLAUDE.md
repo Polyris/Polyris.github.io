@@ -15,7 +15,7 @@ Read this before writing any code.
 - **Fumadocs** (`fumadocs-core`, `fumadocs-mdx`, `fumadocs-ui` in its Base UI build) for `/docs`
 - **Vitest** + Testing Library — unit/component tests (`src/__tests__/`)
 - **Playwright** (Chromium) — E2E tests (`e2e/`)
-- Node ≥ 20
+- Node `^22.15.0 || >=23.5.0` (`engines`): what `fumadocs-mdx` needs; CI and deploy use Node 22
 
 Current deployment: static export (`output: "export"`), hosted on GitHub Pages.
 Future (not now): full SSR/ISR, auth (Cognito, same as polyris console).
