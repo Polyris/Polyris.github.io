@@ -86,6 +86,11 @@ const BASE = {
   "examples/hello/dag.py": "",
 }
 
+// A quickstart variant: it links what the cases below need.
+function quickstart(body: string) {
+  return withFile("docs/getting-started/QUICKSTART.md", `# Quickstart\n\n${body}\n`)
+}
+
 function file(result: ReturnType<typeof transformDocs>, path: string): string {
   const found = result.files.find((f) => f.path === path)
   if (!found) throw new Error(`no output ${path}`)
@@ -134,10 +139,45 @@ describe("transformDocs", () => {
     )
   })
 
-  it("drops the Contents section and keeps the rest", () => {
+  it("drops the Contents list that opens a page, and keeps the rest", () => {
     const dsl = file(result, "features/dsl.md")
     expect(dsl).not.toContain("## Contents")
     expect(dsl).toContain("## Retries")
+  })
+
+  it("keeps a Contents heading that is not the opening list, and what follows the list", () => {
+    const page = file(
+      withFile(
+        "docs/features/DSL.md",
+        "# Python DSL reference\n\n## Contents\n\n- [Retries](#retries)\n\n### Retries\n\nRetry a task.\n\n" +
+          "## Packaging\n\n## Contents\n\nThe archive holds platform.zip.\n",
+      ),
+      "features/dsl.md",
+    )
+    expect(page).not.toContain("- [Retries](#retries)")
+    expect(page).toContain("### Retries [#retries]\n\nRetry a task.")
+    expect(page).toContain("## Contents [#contents-1]\n\nThe archive holds platform.zip.")
+  })
+
+  it("gives every kept heading its GitHub anchor as an explicit id", () => {
+    expect(file(result, "features/dsl.md")).toContain("## Retries [#retries]")
+  })
+
+  it("keeps GitHub's numbering of repeated headings, the dropped title included", () => {
+    const repeated = transformDocs(
+      repo({
+        ...BASE,
+        "docs/features/DSL.md":
+          "# Configuration\n\n## Slack\n\n### Configuration\n\n## Email\n\n### Configuration\n",
+        "docs/getting-started/QUICKSTART.md":
+          "# Quickstart\n\nSee [Slack's](../features/DSL.md#configuration-1).\n",
+      }),
+      OPTIONS,
+    )
+    expect(repeated.errors).toEqual([])
+    const page = file(repeated, "features/dsl.md")
+    expect(page).toContain("## Slack [#slack]\n\n### Configuration [#configuration-1]")
+    expect(page).toContain("## Email [#email]\n\n### Configuration [#configuration-2]")
   })
 
   it("leads links to published pages to their URL here, anchors kept", () => {
@@ -172,6 +212,78 @@ describe("transformDocs", () => {
     const dsl = file(result, "features/dsl.md")
     expect(dsl).toContain("[External](https://aws.amazon.com/step-functions/)")
     expect(dsl).toContain("`[not a link](nowhere.md)`")
+  })
+
+  it("keeps a reference's definition that sat in a cut part", () => {
+    const index = transformDocs(
+      repo({
+        ...BASE,
+        "docs/README.md": INDEX.replace(
+          "Start with the [README](../README.md)",
+          "Start with the [README][readme]",
+        ).concat("\n[readme]: ../README.md\n"),
+      }),
+      OPTIONS,
+    )
+    expect(index.errors).toEqual([])
+    expect(file(index, "index.md")).toContain(`Start with the [README][readme]`)
+    expect(file(index, "index.md")).toContain(`[readme]: <${BLOB}/README.md>`)
+  })
+
+  it("treats an image's reference definition as an image", () => {
+    const page = quickstart("![The engine][engine]\n\n[engine]: ../features/engine.svg")
+    expect(page.errors).toEqual([])
+    expect(file(page, "getting-started/quickstart.md")).toContain(
+      "[engine]: /docs-assets/docs/features/engine.svg",
+    )
+    expect(page.assets).toContainEqual({
+      from: "docs/features/engine.svg",
+      to: "docs-assets/docs/features/engine.svg",
+    })
+  })
+
+  it("encodes the path of a file it links on GitHub", () => {
+    const page = transformDocs(
+      repo({
+        ...BASE,
+        "examples/my dag (v2).py": "",
+        "docs/getting-started/QUICKSTART.md":
+          "# Quickstart\n\n[the example](../../examples/my%20dag%20(v2).py)\n",
+      }),
+      OPTIONS,
+    )
+    expect(page.errors).toEqual([])
+    expect(file(page, "getting-started/quickstart.md")).toContain(
+      `[the example](${BLOB}/examples/my%20dag%20%28v2%29.py)`,
+    )
+  })
+
+  it("checks anchors into GitHub Markdown and into the sections /docs shows", () => {
+    const page = quickstart(
+      "[a](../../README.md#polyris) [b](../../README.md#nope) [c](../README.md#features) [d](../README.md#contributing)",
+    )
+    expect(page.errors).toEqual([
+      'docs/getting-started/QUICKSTART.md: "../../README.md#nope" — README.md has no heading #nope',
+      'docs/getting-started/QUICKSTART.md: "../README.md#contributing" — /docs has no heading #contributing',
+    ])
+    expect(file(page, "getting-started/quickstart.md")).toContain("[c](/docs/#features)")
+  })
+
+  it("reports an anchor to a heading the site drops", () => {
+    expect(
+      quickstart("[t](../features/DSL.md#python-dsl-reference) [c](../features/DSL.md#contents)")
+        .errors,
+    ).toEqual([
+      'docs/getting-started/QUICKSTART.md: "../features/DSL.md#python-dsl-reference" — docs/features/DSL.md has no heading #python-dsl-reference',
+      'docs/getting-started/QUICKSTART.md: "../features/DSL.md#contents" — docs/features/DSL.md has no heading #contents',
+    ])
+  })
+
+  it("reports a malformed %-escape instead of crashing", () => {
+    expect(quickstart("[g](../../100%.md) [h](#100%-coverage)").errors).toEqual([
+      'docs/getting-started/QUICKSTART.md: "../../100%.md" has a malformed %-escape',
+      'docs/getting-started/QUICKSTART.md: "#100%-coverage" — docs/getting-started/QUICKSTART.md has no heading #100%-coverage',
+    ])
   })
 
   it("copies images into public and points at them", () => {

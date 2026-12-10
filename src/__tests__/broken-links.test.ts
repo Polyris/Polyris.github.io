@@ -49,6 +49,13 @@ describe("findBrokenLinks", () => {
     ])
   })
 
+  it("reports a malformed %-escape and keeps a second # in the anchor", () => {
+    expect(check('<a href="/docs/100%/">a</a><a href="#top#more">b</a>').broken).toEqual([
+      "docs/index.html: /docs/100%/ — malformed %-escape",
+      'docs/index.html: #top#more — no element with id "top#more"',
+    ])
+  })
+
   it("reports an anchor no element has, on another page or the same one", () => {
     expect(
       check('<a href="/docs/features/dsl/#gone">a</a><a href="#nowhere">b</a>').broken,

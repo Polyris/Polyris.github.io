@@ -169,9 +169,12 @@ GitHub (`EXCLUDED_SECTIONS`). `/docs` itself shows the index's introduction
 and then the sections as cards, never the index's tables of file names. A link whose text is a
 published page's file name (`DSL.md`, `DSL.md#trigger-rules`) reads as the page's title
 (`Python DSL reference § Trigger rules`): the docs never show `.md` names of their own pages.
+Every kept heading gets the anchor GitHub gives it as an explicit id (`## Retries [#retries]`),
+numbered over the whole file, so a link written for GitHub opens the same heading here.
 
 **Rule 19 — A broken docs link fails the build; fix it in polyris.** `transform.ts` rejects
-a link to a path missing at the tag or to a heading the page does not have. Do not loosen the
+a link to a path missing at the tag, and an anchor its target lacks: a heading a published page
+keeps, a section `/docs` shows, or a heading of a Markdown file the link leads to on GitHub. Do not loosen the
 check or skip a file to make the build pass: fix the link in polyris, or keep the previous
 tag until a release has the fix. The site's own links into the docs live in `siteConfig`
 (`docs`, `quickstart`, `docsPages`), and `prepare.ts` fails the build when one is not a page:

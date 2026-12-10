@@ -5,15 +5,16 @@
 // - The sidebar is docs/README.md: each `## Section` with a table of links is a
 //   group, each row a page, in that order. Nothing else lists the pages.
 // - Each page keeps its text. Only these change: the `# Title` moves into the
-//   frontmatter, the `## Contents` list goes (the page's own table of contents
-//   replaces it), and links are rewritten. The index page keeps only its
-//   introduction: /docs lists the sections itself.
+//   frontmatter, a `## Contents` list that opens the page goes (the site builds
+//   its own), every heading gets its GitHub anchor as an explicit id, and links
+//   are rewritten. The index page keeps only its introduction: /docs lists the
+//   sections itself.
 // - A link to a published page leads to its URL here, and a link text that is
 //   the file's name ("DSL.md", "DSL.md#trigger-rules") becomes the page's title
 //   ("Python DSL reference § Trigger rules"). A link to anything else in the
 //   repo leads to GitHub at the same tag.
-// - A link to a path that does not exist at that tag, or to a heading the page
-//   does not have, is an error, and the build stops.
+// - A link to a path that does not exist at that tag, or an anchor to a heading
+//   the target does not have, is an error, and the build stops.
 
 import path from "node:path"
 import GithubSlugger from "github-slugger"
@@ -23,7 +24,8 @@ import remarkGfm from "remark-gfm"
 import remarkParse from "remark-parse"
 import { unified } from "unified"
 import { visit } from "unist-util-visit"
-import { DOCS_ROUTE } from "../../src/lib/docs/config"
+import { DOCS_ROUTE, docsSectionId } from "../../src/lib/docs/config"
+import { isExternalUrl, tryDecode } from "../lib/urls"
 
 export const INDEX_PATH = "docs/README.md"
 export const ASSETS_ROUTE = "/docs-assets"
@@ -95,8 +97,10 @@ interface Parsed {
   tree: Root
   /** The `# Title`, or "" without one */
   title: string
-  /** Heading text by anchor, as GitHub and Fumadocs make the anchors */
+  /** Every heading's text by its anchor, numbered over the whole file as GitHub does */
   headings: Map<string, string>
+  /** The anchor of each heading node */
+  anchorOf: Map<Heading, string>
 }
 
 interface Rewritten {
@@ -119,6 +123,7 @@ interface Edit {
   text: string
 }
 
+/** The URL segment of a section or a page: lower case, other runs of characters a hyphen. */
 export function slugify(text: string): string {
   return text
     .toLowerCase()
@@ -144,13 +149,16 @@ function parseDoc(markdown: string): Parsed {
   const tree = parse(markdown)
   const slugger = new GithubSlugger()
   const headings = new Map<string, string>()
+  const anchorOf = new Map<Heading, string>()
   let title = ""
   visit(tree, "heading", (heading) => {
     const text = toString(heading)
     if (heading.depth === 1 && title === "") title = text
-    headings.set(slugger.slug(text), text)
+    const anchor = slugger.slug(text)
+    headings.set(anchor, text)
+    anchorOf.set(heading, anchor)
   })
-  return { markdown, tree, title, headings }
+  return { markdown, tree, title, headings, anchorOf }
 }
 
 /** Text for a markdown link label, its markup characters escaped. */
@@ -162,6 +170,16 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 }
 
+/** A repo path as a URL path: each segment encoded, parentheses too (they end a link). */
+function encodePath(repoPath: string): string {
+  return repoPath
+    .split("/")
+    .map((segment) =>
+      encodeURIComponent(segment).replace(/[()]/g, (c) => `%${c.charCodeAt(0).toString(16)}`),
+    )
+    .join("/")
+}
+
 function frontmatter(fields: Record<string, string>): string {
   const lines = Object.entries(fields)
     .filter(([, value]) => value !== "")
@@ -171,7 +189,7 @@ function frontmatter(fields: Record<string, string>): string {
 }
 
 function applyEdits(text: string, edits: Edit[]): string {
-  const sorted = [...edits].sort((a, b) => b.start - a.start)
+  const sorted = [...edits].sort((a, b) => b.start - a.start || b.end - a.end)
   let out = text
   for (const edit of sorted) out = out.slice(0, edit.start) + edit.text + out.slice(edit.end)
   return out
@@ -184,11 +202,19 @@ function offsets(node: { position?: { start: { offset?: number }; end: { offset?
   return { start, end }
 }
 
-/** The repo path a relative link points at, or null when it leaves the repo. */
-function resolveRepoPath(fromFile: string, linkPath: string): string | null {
-  const joined = path.posix.normalize(
-    path.posix.join(path.posix.dirname(fromFile), decodeURI(linkPath)),
-  )
+function inCuts(node: Parameters<typeof offsets>[0], cuts: Edit[]): boolean {
+  const { start, end } = offsets(node)
+  return cuts.some((cut) => start < cut.end && end > cut.start)
+}
+
+/**
+ * The repo path a relative link points at: null when it leaves the repo,
+ * undefined when its percent-encoding is malformed.
+ */
+function resolveRepoPath(fromFile: string, linkPath: string): string | null | undefined {
+  const decoded = tryDecode(linkPath, decodeURI)
+  if (decoded === null) return undefined
+  const joined = path.posix.normalize(path.posix.join(path.posix.dirname(fromFile), decoded))
   if (joined === ".." || joined.startsWith("../")) return null
   return joined.replace(/\/+$/, "").replace(/^\.$/, "")
 }
@@ -219,11 +245,10 @@ function readIndex(repo: RepoFiles): Section[] {
       visit(first, "link", (l) => {
         link ??= l
       })
-      if (!link) continue
-      if (/^[a-z][a-z0-9+.-]*:/i.test(link.url) || link.url.startsWith("#")) continue
+      if (!link || isExternalUrl(link.url) || link.url.startsWith("#")) continue
       const source = resolveRepoPath(INDEX_PATH, link.url.split("#")[0])
-      // A missing file is reported once, as a broken link of the index page.
-      if (source === null || !repo.paths.has(source)) continue
+      // A missing or malformed path is reported once, as a broken link of the index page.
+      if (!source || !repo.paths.has(source)) continue
       const slug = pageSlug(source)
       current.pages.push({
         source,
@@ -237,6 +262,34 @@ function readIndex(repo: RepoFiles): Section[] {
   return sections.filter((s) => s.pages.length > 0)
 }
 
+/**
+ * The ranges a page loses: its `# Title`, a `## Contents` list that is its
+ * first section, and with `introOnly` (the index) everything from its first
+ * `## Section` on.
+ */
+function structureEdits(markdown: string, nodes: RootContent[], introOnly: boolean): Edit[] {
+  const edits: Edit[] = []
+  const until = (i: number) => (i < nodes.length ? offsets(nodes[i]).start : markdown.length)
+  const title = nodes.findIndex((n) => n.type === "heading" && n.depth === 1)
+  if (title !== -1)
+    edits.push({ start: offsets(nodes[title]).start, end: until(title + 1), text: "" })
+
+  const first = nodes.findIndex((n) => n.type === "heading" && n.depth === 2)
+  if (first === -1) return edits
+  if (introOnly) {
+    edits.push({ start: offsets(nodes[first]).start, end: markdown.length, text: "" })
+  } else if (toString(nodes[first]) === CONTENTS_HEADING && nodes[first + 1]?.type === "list") {
+    edits.push({ start: offsets(nodes[first]).start, end: until(first + 2), text: "" })
+  }
+  return edits
+}
+
+/** A page's view on the site: what it loses, and the anchors its headings keep. */
+interface PageView {
+  cuts: Edit[]
+  anchors: Map<string, string>
+}
+
 class LinkRewriter {
   readonly assets = new Map<string, Asset>()
 
@@ -245,14 +298,24 @@ class LinkRewriter {
     private readonly options: TransformOptions,
     private readonly pagesBySource: ReadonlyMap<string, Page>,
     private readonly parsed: (source: string) => Parsed,
+    private readonly view: (source: string) => PageView,
+    /** The anchors /docs has: one per published section */
+    private readonly indexAnchors: ReadonlyMap<string, string>,
     private readonly errors: string[],
   ) {}
 
-  /** The heading `anchor` names in `source`, or an error when it names none. */
-  private heading(fromFile: string, url: string, source: string, anchor: string) {
-    const heading = this.parsed(source).headings.get(decodeURIComponent(anchor))
+  /** The heading `anchor` names among `anchors`, or an error when it names none. */
+  private heading(
+    fromFile: string,
+    url: string,
+    target: string,
+    anchor: string,
+    anchors: ReadonlyMap<string, string>,
+  ) {
+    const decoded = tryDecode(anchor)
+    const heading = decoded === null ? undefined : anchors.get(decoded)
     if (heading === undefined) {
-      this.errors.push(`${fromFile}: "${url}" — ${source} has no heading #${anchor}`)
+      this.errors.push(`${fromFile}: "${url}" — ${target} has no heading #${anchor}`)
     }
     return heading
   }
@@ -260,11 +323,13 @@ class LinkRewriter {
   /** Where a link or image in `fromFile` should lead, or null to keep it. */
   rewrite(fromFile: string, url: string, isImage: boolean): Rewritten | null {
     if (url.startsWith("#")) {
-      // Within the page: only checked.
-      if (this.pagesBySource.has(fromFile)) this.heading(fromFile, url, fromFile, url.slice(1))
+      // Within the page: only checked, against the headings the page keeps.
+      if (this.pagesBySource.has(fromFile)) {
+        this.heading(fromFile, url, fromFile, url.slice(1), this.view(fromFile).anchors)
+      }
       return null
     }
-    if (/^[a-z][a-z0-9+.-]*:/i.test(url) || url.startsWith("//")) return null
+    if (isExternalUrl(url)) return null
     const hashAt = url.indexOf("#")
     const linkPath = hashAt === -1 ? url : url.slice(0, hashAt)
     const hash = hashAt === -1 ? "" : url.slice(hashAt)
@@ -273,31 +338,49 @@ class LinkRewriter {
       return null
     }
     const target = resolveRepoPath(fromFile, linkPath)
+    if (target === undefined) {
+      this.errors.push(`${fromFile}: "${url}" has a malformed %-escape`)
+      return null
+    }
     if (target === null) {
       this.errors.push(`${fromFile}: "${url}" leads outside the repository`)
       return null
     }
 
+    const { repoUrl, tag } = this.options
     if (isImage) {
       if (!this.repo.paths.has(target)) {
-        this.errors.push(`${fromFile}: image "${url}" does not exist at ${this.options.tag}`)
+        this.errors.push(`${fromFile}: image "${url}" does not exist at ${tag}`)
         return null
       }
       const to = `${ASSETS_ROUTE.slice(1)}/${target}`
       this.assets.set(target, { from: target, to })
-      return { url: `/${to}` }
+      return { url: `/${encodePath(to)}` }
     }
 
-    if (target === INDEX_PATH) return { url: `${DOCS_ROUTE}/${hash}` }
+    const anchor = hash.slice(1)
+    if (target === INDEX_PATH) {
+      if (anchor) this.heading(fromFile, url, "/docs", anchor, this.indexAnchors)
+      return { url: `${DOCS_ROUTE}/${hash}` }
+    }
     const page = this.pagesBySource.get(target)
     if (page) {
-      const heading = hash ? this.heading(fromFile, url, target, hash.slice(1)) : undefined
+      const heading = anchor
+        ? this.heading(fromFile, url, target, anchor, this.view(target).anchors)
+        : undefined
       return { url: `${page.url}${hash}`, page, heading }
     }
 
-    const { repoUrl, tag } = this.options
-    if (this.repo.paths.has(target)) return { url: `${repoUrl}/blob/${tag}/${target}${hash}` }
-    if (isDirectory(this.repo, target)) return { url: `${repoUrl}/tree/${tag}/${target}${hash}` }
+    if (this.repo.paths.has(target)) {
+      // GitHub renders Markdown with the same anchors, so those are checked too.
+      if (anchor && target.toLowerCase().endsWith(".md")) {
+        this.heading(fromFile, url, target, anchor, this.parsed(target).headings)
+      }
+      return { url: `${repoUrl}/blob/${tag}/${encodePath(target)}${hash}` }
+    }
+    if (isDirectory(this.repo, target)) {
+      return { url: `${repoUrl}/tree/${tag}/${encodePath(target)}${hash}` }
+    }
 
     this.errors.push(`${fromFile}: "${url}" does not exist at ${tag}`)
     return null
@@ -348,64 +431,78 @@ function linkTextEdit(node: Link, target: Rewritten, titleOf: (page: Page) => st
   return { start, end, text: escapeMarkdown(titleOf(target.page) + heading + rest) }
 }
 
+/** A `[label]: url "title"` line, for a definition whose place a cut removes. */
+function definitionLine(node: Definition, url: string): string {
+  const title = node.title ? ` ${JSON.stringify(node.title)}` : ""
+  return `[${node.label ?? node.identifier}]: <${url}>${title}`
+}
+
+interface LinkResult {
+  edits: Edit[]
+  /** Definitions inside a cut: a kept `[text][label]` may still use them */
+  keptDefinitions: string[]
+}
+
 function linkEdits(
   doc: Parsed,
   fromFile: string,
+  cuts: Edit[],
   rewriter: LinkRewriter,
   titleOf: (page: Page) => string,
   errors: string[],
-): Edit[] {
-  const edits: Edit[] = []
+): LinkResult {
+  // `![alt][label]` takes its file from a definition: the image's, not a link's.
+  const imageLabels = new Set<string>()
+  visit(doc.tree, "imageReference", (node) => {
+    imageLabels.add(node.identifier)
+  })
+
+  const result: LinkResult = { edits: [], keptDefinitions: [] }
   visit(doc.tree, (node) => {
     if (node.type !== "link" && node.type !== "image" && node.type !== "definition") return
-    const next = rewriter.rewrite(fromFile, node.url, node.type === "image")
-    if (next === null) return
+    const isImage =
+      node.type === "image" || (node.type === "definition" && imageLabels.has(node.identifier))
+    const next = rewriter.rewrite(fromFile, node.url, isImage)
+    const cut = inCuts(node, cuts)
+    if (node.type === "definition" && cut) {
+      result.keptDefinitions.push(definitionLine(node, next?.url ?? node.url))
+      return
+    }
+    // A link inside a cut goes with it.
+    if (next === null || cut) return
     if (next.url !== node.url) {
       const edit = urlEdit(doc.markdown, node, next.url, fromFile, errors)
-      if (edit) edits.push(edit)
+      if (edit) result.edits.push(edit)
     }
     if (node.type === "link") {
       const edit = linkTextEdit(node, next, titleOf)
-      if (edit) edits.push(edit)
+      if (edit) result.edits.push(edit)
     }
   })
-  return edits
+  return result
 }
 
 /**
- * The `# Title` and the `## Contents` section, as ranges to delete; with
- * `introOnly`, everything from the first `## Section` on too.
+ * Every kept heading's anchor, as an explicit id (`## Heading [#anchor]`).
+ * GitHub numbers duplicate headings over the whole file, the title and the
+ * Contents list included; Fumadocs would number only what the page keeps.
+ * With the ids, a link written for GitHub opens the same heading here.
  */
-function structureEdits(markdown: string, nodes: RootContent[], introOnly: boolean): Edit[] {
+function headingIdEdits(doc: Parsed, cuts: Edit[]): Edit[] {
   const edits: Edit[] = []
-  let title = false
-  nodes.forEach((node, i) => {
-    const next = nodes[i + 1]
-    const until = next ? offsets(next).start : markdown.length
-    if (node.type === "heading" && node.depth === 1 && !title) {
-      title = true
-      edits.push({ start: offsets(node).start, end: until, text: "" })
-    }
-    if (introOnly && node.type === "heading" && node.depth === 2) {
-      const first = !nodes.slice(0, i).some((n) => n.type === "heading" && n.depth === 2)
-      if (first) edits.push({ start: offsets(node).start, end: markdown.length, text: "" })
-      return
-    }
-    if (node.type === "heading" && node.depth === 2 && toString(node) === CONTENTS_HEADING) {
-      const end = nodes.slice(i + 1).find((n): n is Heading => n.type === "heading" && n.depth <= 2)
-      edits.push({
-        start: offsets(node).start,
-        end: end ? offsets(end).start : markdown.length,
-        text: "",
-      })
-    }
-  })
+  for (const [heading, anchor] of doc.anchorOf) {
+    const last = heading.children.at(-1)
+    if (!last || inCuts(heading, cuts)) continue
+    const at = offsets(last).end
+    edits.push({ start: at, end: at, text: ` [#${anchor}]` })
+  }
   return edits
 }
 
 interface PageContext {
   rewriter: LinkRewriter
   parsed: (source: string) => Parsed
+  view: (source: string) => PageView
   titleOf: (page: Page) => string
   errors: string[]
 }
@@ -414,15 +511,14 @@ function renderPage(
   source: string,
   fields: { title: string; description: string; section: string },
   context: PageContext,
-  introOnly = false,
 ): string {
   const doc = context.parsed(source)
-  const cuts = structureEdits(doc.markdown, doc.tree.children, introOnly)
-  // A link inside a deleted range goes with it.
-  const links = linkEdits(doc, source, context.rewriter, context.titleOf, context.errors).filter(
-    (link) => !cuts.some((cut) => link.start < cut.end && link.end > cut.start),
-  )
-  const body = applyEdits(doc.markdown, [...cuts, ...links])
+  const { cuts } = context.view(source)
+  const links = linkEdits(doc, source, cuts, context.rewriter, context.titleOf, context.errors)
+  let body = applyEdits(doc.markdown, [...cuts, ...links.edits, ...headingIdEdits(doc, cuts)])
+  if (links.keptDefinitions.length > 0) {
+    body = `${body.trimEnd()}\n\n${links.keptDefinitions.join("\n")}\n`
+  }
   return frontmatter({ ...fields, source }) + body.trimStart()
 }
 
@@ -462,20 +558,36 @@ export function transformDocs(repo: RepoFiles, options: TransformOptions): Trans
     )
   }
 
-  const cache = new Map<string, Parsed>()
+  const parsedCache = new Map<string, Parsed>()
   const parsed = (source: string): Parsed => {
-    let doc = cache.get(source)
-    if (!doc) cache.set(source, (doc = parseDoc(repo.read(source))))
+    let doc = parsedCache.get(source)
+    if (!doc) parsedCache.set(source, (doc = parseDoc(repo.read(source))))
     return doc
+  }
+  const viewCache = new Map<string, PageView>()
+  const view = (source: string): PageView => {
+    let pageView = viewCache.get(source)
+    if (!pageView) {
+      const doc = parsed(source)
+      const cuts = structureEdits(doc.markdown, doc.tree.children, source === INDEX_PATH)
+      const anchors = new Map<string, string>()
+      for (const [heading, anchor] of doc.anchorOf) {
+        if (!inCuts(heading, cuts)) anchors.set(anchor, toString(heading))
+      }
+      viewCache.set(source, (pageView = { cuts, anchors }))
+    }
+    return pageView
   }
   const titleOf = (page: Page) => parsed(page.source).title
   for (const page of pagesBySource.values()) {
     if (titleOf(page) === "") errors.push(`${page.source}: no "# Title" heading`)
   }
 
+  const indexAnchors = new Map(sections.map((s) => [docsSectionId(s.title), s.title]))
   const context: PageContext = {
-    rewriter: new LinkRewriter(repo, options, pagesBySource, parsed, errors),
+    rewriter: new LinkRewriter(repo, options, pagesBySource, parsed, view, indexAnchors, errors),
     parsed,
+    view,
     titleOf,
     errors,
   }
@@ -486,7 +598,6 @@ export function transformDocs(repo: RepoFiles, options: TransformOptions): Trans
         INDEX_PATH,
         { title: INDEX_TITLE, description: "", section: "" },
         context,
-        true,
       ),
     },
     {

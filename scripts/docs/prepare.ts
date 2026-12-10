@@ -10,6 +10,7 @@ import fs from "node:fs"
 import path from "node:path"
 import pinned from "../../polyris-docs.json"
 import { siteConfig } from "../../src/config/site"
+import { DOCS_REPO_URL } from "../../src/lib/docs/config"
 import { listFiles } from "../lib/list-files"
 import { ASSETS_ROUTE, type RepoFiles, transformDocs } from "./transform"
 
@@ -19,14 +20,17 @@ const PUBLIC_DIR = path.join(ROOT, "public")
 const ASSETS_DIR = path.join(PUBLIC_DIR, ASSETS_ROUTE)
 const CACHE_DIR = path.join(ROOT, "node_modules/.cache/polyris-docs")
 
-/** The files git tracks or would track in a checkout, so not node_modules or builds. */
+/**
+ * The files git tracks or would track in a checkout, so not node_modules or
+ * builds. NUL-separated (-z), so a non-ASCII path is not quoted.
+ */
 function listCheckout(dir: string): string[] {
   return execFileSync(
     "git",
-    ["-C", dir, "ls-files", "--cached", "--others", "--exclude-standard"],
+    ["-C", dir, "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
     { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   )
-    .split("\n")
+    .split("\0")
     .filter((p) => p !== "" && fs.existsSync(path.join(dir, p)))
 }
 
@@ -71,10 +75,7 @@ async function main(): Promise<void> {
     paths: new Set(paths),
     read: (repoPath) => fs.readFileSync(path.join(dir, repoPath), "utf8"),
   }
-  const result = transformDocs(repo, {
-    repoUrl: `https://github.com/${pinned.repo}`,
-    tag: pinned.tag,
-  })
+  const result = transformDocs(repo, { repoUrl: DOCS_REPO_URL, tag: pinned.tag })
   // The site's own links into /docs (the header, the landing page) must lead to pages.
   const siteLinks = [siteConfig.docs, siteConfig.quickstart, ...Object.values(siteConfig.docsPages)]
   for (const url of siteLinks) {

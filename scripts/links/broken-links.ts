@@ -6,6 +6,7 @@ import path from "node:path"
 import type { Element } from "hast"
 import { fromHtml } from "hast-util-from-html"
 import { visit } from "unist-util-visit"
+import { isExternalUrl, tryDecode } from "../lib/urls"
 
 export interface ExportedPage {
   /** The HTML file, relative to out/, e.g. docs/features/dsl/index.html */
@@ -18,13 +19,9 @@ interface Link {
   href: string
 }
 
-function isExternal(href: string): boolean {
-  return /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("//")
-}
-
 /** The exported file a URL path is served from, as GitHub Pages serves out/. */
 function servedFile(urlPath: string, files: ReadonlySet<string>): string | null {
-  const rel = decodeURIComponent(urlPath).replace(/^\/+/, "")
+  const rel = (tryDecode(urlPath) ?? urlPath).replace(/^\/+/, "")
   if (rel === "" || rel.endsWith("/")) {
     return files.has(`${rel}index.html`) ? `${rel}index.html` : null
   }
@@ -58,10 +55,15 @@ export function findBrokenLinks(pages: ExportedPage[], files: ReadonlySet<string
   const broken: string[] = []
   let checked = 0
   for (const { from, href } of links) {
-    if (isExternal(href)) continue
+    if (isExternalUrl(href)) continue
     checked++
-    const [beforeHash, fragment = ""] = href.split("#", 2)
-    const urlPath = beforeHash.split("?")[0]
+    const hashAt = href.indexOf("#")
+    const fragment = hashAt === -1 ? "" : href.slice(hashAt + 1)
+    const urlPath = (hashAt === -1 ? href : href.slice(0, hashAt)).split("?")[0]
+    if (tryDecode(urlPath) === null || tryDecode(fragment) === null) {
+      broken.push(`${from}: ${href} — malformed %-escape`)
+      continue
+    }
     let target: string | null = from
     if (urlPath !== "") {
       const absolute = urlPath.startsWith("/")
@@ -74,7 +76,7 @@ export function findBrokenLinks(pages: ExportedPage[], files: ReadonlySet<string
       continue
     }
     const targetIds = ids.get(target)
-    if (fragment !== "" && targetIds && !targetIds.has(decodeURIComponent(fragment))) {
+    if (fragment !== "" && targetIds && !targetIds.has(tryDecode(fragment) ?? fragment)) {
       broken.push(`${from}: ${href} — no element with id "${fragment}"`)
     }
   }
