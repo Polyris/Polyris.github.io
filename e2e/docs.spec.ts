@@ -1,0 +1,76 @@
+import { expect, test } from "@playwright/test"
+
+import { siteConfig } from "../src/config/site"
+
+// `npm run dev` compiles /docs and each page's markdown on first visit, so the
+// pages these tests open are requested once up front. A click while a page
+// hydrates is lost, so clicks that navigate or open a dialog are retried.
+const WARM_UP = ["/docs/", "/docs/features/dsl/", "/docs/reference/glossary/", "/api/search"]
+const FIRST_COMPILE = { timeout: 30_000 }
+const RETRY = { timeout: 5_000 }
+
+test.describe.configure({ timeout: 90_000 })
+
+test.beforeAll(async ({ request }) => {
+  test.setTimeout(120_000)
+  for (const path of WARM_UP) expect((await request.get(path)).ok()).toBe(true)
+})
+
+test("the header's Docs link opens the docs home", async ({ page }) => {
+  await page.goto("/")
+  await expect(async () => {
+    await page.getByRole("banner").getByRole("link", { name: "Docs" }).click()
+    await expect(page).toHaveURL(/\/docs\/$/, RETRY)
+  }).toPass(FIRST_COMPILE)
+  await expect(page.getByRole("heading", { level: 1, name: "Polyris docs" })).toBeVisible(
+    FIRST_COMPILE,
+  )
+})
+
+test("the docs home lists every section's pages as cards", async ({ page }) => {
+  await page.goto("/docs/")
+  const features = page.getByRole("region", { name: "Features" })
+  await expect(features.getByRole("link", { name: /Python DSL reference/ })).toBeVisible(
+    FIRST_COMPILE,
+  )
+  await expect(features.getByText("The Python DSL: DAG, task types, trigger rules")).toBeVisible()
+})
+
+test("the quickstart link leads to the quickstart page", async ({ page }) => {
+  await page.goto(siteConfig.quickstart)
+  await expect(page.getByRole("heading", { level: 1, name: /Quickstart/ })).toBeVisible()
+})
+
+test("the sidebar opens a page and links between pages work", async ({ page }) => {
+  await page.goto("/docs/")
+  await expect(async () => {
+    await page.locator("#nd-sidebar").getByRole("link", { name: "Python DSL reference" }).click()
+    await expect(page.getByRole("heading", { level: 1, name: "Python DSL reference" })).toBeVisible(
+      RETRY,
+    )
+  }).toPass(FIRST_COMPILE)
+
+  await expect(async () => {
+    // DSL.md links "[GLOSSARY.md](...)": the link reads as the page's title here.
+    await page
+      .locator("article")
+      .getByRole("link", { name: "Glossary", exact: true })
+      .first()
+      .click()
+    await expect(page.getByRole("heading", { level: 1, name: "Glossary" })).toBeVisible(RETRY)
+  }).toPass(FIRST_COMPILE)
+})
+
+test("search finds a page", async ({ page }) => {
+  await page.goto("/docs/")
+  const dialog = page.getByRole("dialog", { name: "Search" })
+  await expect(async () => {
+    await page
+      .locator("#nd-subnav")
+      .getByRole("button", { name: /search/i })
+      .click()
+    await expect(dialog).toBeVisible(RETRY)
+  }).toPass(FIRST_COMPILE)
+  await dialog.getByRole("combobox", { name: "Search" }).fill("trigger rule")
+  await expect(dialog.getByText("Glossary").first()).toBeVisible(FIRST_COMPILE)
+})

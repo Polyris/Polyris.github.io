@@ -9,7 +9,7 @@ import {
   ArrowRight,
   ChevronRight,
   CheckCircle2,
-  ExternalLink,
+  BookOpen,
   XCircle,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -214,9 +214,7 @@ export function Features() {
               </p>
             </div>
             <Link
-              href="https://github.com/Polyris/polyris/blob/main/docs/architecture/ARCHITECTURE.md"
-              target="_blank"
-              rel="noopener noreferrer"
+              href={siteConfig.docsPages.architecture}
               className="text-foreground hover:text-brand inline-flex items-center text-sm font-medium transition-colors"
             >
               Architecture <ChevronRight className="ml-1 h-4 w-4" />
@@ -343,11 +341,9 @@ export function GetStartedSection() {
               nativeButton={false}
               variant="outline"
               size="lg"
-              render={
-                <Link href={siteConfig.quickstart} target="_blank" rel="noopener noreferrer" />
-              }
+              render={<Link href={siteConfig.quickstart} />}
             >
-              <ExternalLink className="mr-2 h-4 w-4" />
+              <BookOpen className="mr-2 h-4 w-4" />
               Deploy to AWS
             </Button>
           </div>

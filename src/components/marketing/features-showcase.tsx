@@ -5,6 +5,7 @@ import type { ReactNode, CSSProperties } from "react"
 import Link from "next/link"
 import { ChevronRight } from "lucide-react"
 import { Card } from "@/components/ui/card"
+import { siteConfig } from "@/config/site"
 
 const NODE_W = 145
 const NODE_H = 56
@@ -192,8 +193,6 @@ function TabPanel({
         <div className="text-muted-foreground mb-6 text-base sm:text-lg">{body}</div>
         <Link
           href={link}
-          target="_blank"
-          rel="noopener noreferrer"
           className="text-foreground hover:text-brand inline-flex items-center text-sm font-medium transition-colors"
         >
           {linkLabel} <ChevronRight className="ml-1 h-4 w-4" />
@@ -322,7 +321,7 @@ export function FeaturesShowcase({ highlighted }: { highlighted: string }) {
                   label="Python DSL"
                   heading="A pipeline is a Python file."
                   body="Reference your AWS jobs with task decorators, chain their dependencies, and set a schedule. Polyris generates the Step Functions state machine. The processing code stays in your jobs."
-                  link="https://github.com/Polyris/polyris/blob/main/docs/features/DSL.md"
+                  link={siteConfig.docsPages.dsl}
                   linkLabel="Read the Python DSL docs"
                   visual={
                     <Card className="min-w-0 gap-0 overflow-hidden border py-0">
@@ -350,7 +349,7 @@ export function FeaturesShowcase({ highlighted }: { highlighted: string }) {
                   label="Deploy"
                   heading="Deploy with one command."
                   body="Install the platform in your AWS account once with polyris-up: one command, about 5–6 minutes, no SAM CLI or Node.js. Then polyris-deploy reads your DAG, generates a CloudFormation template, and deploys your state machine and schedule."
-                  link="https://github.com/Polyris/polyris/blob/main/docs/getting-started/QUICKSTART.md"
+                  link={siteConfig.quickstart}
                   linkLabel="Follow the AWS setup guide"
                   visual={
                     <Card className="gap-0 overflow-hidden border py-0">
@@ -407,7 +406,7 @@ export function FeaturesShowcase({ highlighted }: { highlighted: string }) {
                       </span>
                     </>
                   }
-                  link="https://github.com/Polyris/polyris/blob/main/docs/operations/UI.md"
+                  link={siteConfig.docsPages.console}
                   linkLabel="Explore the console"
                   visual={
                     <Card className="gap-0 overflow-hidden border py-0">

@@ -20,9 +20,16 @@ describe("siteConfig", () => {
   })
 
   it("has valid absolute URLs for external link fields", () => {
-    const externalFields = ["github", "docs", "quickstart", "tryItNow", "telemetry"] as const
+    const externalFields = ["github", "tryItNow", "telemetry"] as const
     for (const field of externalFields) {
       expect(siteConfig[field]).toMatch(/^https?:\/\//)
+    }
+  })
+
+  it("keeps the docs links on the site, under /docs", () => {
+    expect(siteConfig.docs).toBe("/docs/")
+    for (const url of [siteConfig.quickstart, ...Object.values(siteConfig.docsPages)]) {
+      expect(url).toMatch(/^\/docs\/.+\/$/)
     }
   })
 

@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, type ElementType } from "react"
 import Link from "next/link"
 import {
   ArrowRight,
-  ExternalLink,
+  BookOpen,
   Zap,
   Cloud,
   GitBranch,
@@ -247,11 +247,9 @@ export function Hero() {
                 nativeButton={false}
                 variant="outline"
                 size="lg"
-                render={
-                  <Link href={siteConfig.quickstart} target="_blank" rel="noopener noreferrer" />
-                }
+                render={<Link href={siteConfig.quickstart} />}
               >
-                <ExternalLink className="mr-2 h-4 w-4" />
+                <BookOpen className="mr-2 h-4 w-4" />
                 Deploy to AWS
               </Button>
             </div>

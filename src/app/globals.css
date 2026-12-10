@@ -1,6 +1,13 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+/* /docs: Fumadocs UI, taking its colors from the shadcn tokens below */
+@import "fumadocs-ui/css/shadcn.css";
+@import "fumadocs-ui/css/preset.css";
+/* Fumadocs marks search hits with ::highlight(), which Next's CSS optimizer
+   rejects with a build warning; the hits stay listed, just not underlined. */
+@source not inline("[&_::highlight(fd-search)]:text-fd-primary");
+@source not inline("[&_::highlight(fd-search)]:underline");
 
 @custom-variant dark (&:is(.dark *));
 
