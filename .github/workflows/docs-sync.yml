@@ -1,0 +1,75 @@
+name: Sync polyris docs
+
+# Publishes the docs of each polyris release at /docs, with no token: every
+# hour this asks GitHub for the latest polyris release (a public repo). When it
+# is not the tag polyris-docs.json pins, it builds the site on it with every
+# docs check (prebuild and postbuild), then commits the new tag to main and
+# starts the deploy. A failed check leaves main and the site as they are, and
+# the run shows what failed.
+#
+# GitHub disables a schedule after 60 days without a commit to the repo; a
+# manual run (Actions → Sync polyris docs → Run workflow) works at any time.
+
+on:
+  schedule:
+    - cron: "17 * * * *" # hourly, off the top of the hour
+  workflow_dispatch:
+
+permissions:
+  contents: write # commit the new tag to main
+  actions: write # start deploy.yml: a push made with this token starts no workflow
+
+concurrency:
+  group: docs-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HUSKY: "0" # no git hooks on the runner
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Compare the latest polyris release with the pinned tag
+        id: release
+        run: |
+          repo=$(jq -r .repo polyris-docs.json)
+          pinned=$(jq -r .tag polyris-docs.json)
+          latest=$(gh api "repos/$repo/releases/latest" --jq .tag_name)
+          echo "Pinned: $pinned. Latest release of $repo: $latest."
+          if [ "$latest" = "$pinned" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          jq --arg tag "$latest" '.tag = $tag' polyris-docs.json > polyris-docs.json.new
+          mv polyris-docs.json.new polyris-docs.json
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "tag=$latest" >> "$GITHUB_OUTPUT"
+
+      - if: steps.release.outputs.changed == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - if: steps.release.outputs.changed == 'true'
+        run: npm ci
+
+      - name: Build on the new tag, with every docs check
+        if: steps.release.outputs.changed == 'true'
+        run: npm run build
+
+      - name: Commit the new tag to main and deploy
+        if: steps.release.outputs.changed == 'true'
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Publish the polyris $TAG docs" -- polyris-docs.json
+          git push origin HEAD:main
+          gh workflow run deploy.yml --ref main
