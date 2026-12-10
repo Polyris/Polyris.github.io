@@ -20,9 +20,13 @@ describe("siteConfig", () => {
   })
 
   it("has valid absolute URLs for external link fields", () => {
-    const externalFields = ["github", "docs", "quickstart", "tryItNow"] as const
+    const externalFields = ["github", "docs", "quickstart", "tryItNow", "telemetry"] as const
     for (const field of externalFields) {
       expect(siteConfig[field]).toMatch(/^https?:\/\//)
     }
+  })
+
+  it("leads /telemetry to the docs page that lists the ping's fields", () => {
+    expect(siteConfig.telemetry).toBe(`${siteConfig.github}/blob/main/docs/reference/TELEMETRY.md`)
   })
 })
