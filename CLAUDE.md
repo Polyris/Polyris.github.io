@@ -159,11 +159,13 @@ anchors from the README's headings. When polyris ships a minor release, re-check
 **Rule 17 — The docs are polyris' docs, generated at build time.** Their only source is
 `../polyris/docs` (and `GLOSSARY.md`) at the tag in `polyris-docs.json`. `content/docs/` and
 `public/docs-assets/` are written by `npm run docs:prepare` and gitignored: never edit or
-commit them. To change a page, change it in polyris. A release's docs publish themselves:
-`.github/workflows/docs-sync.yml` checks the latest polyris release every hour and, when the
-site builds on it with every docs check, commits the new tag to `main` and deploys; no token
-is involved. To hold the docs at an older tag, disable that workflow before pinning the tag
-by hand. To preview docs not yet released: `POLYRIS_DOCS_DIR=../polyris npm run dev`.
+commit them. To change a page, change it in polyris. A release's docs come as a pull request:
+`.github/workflows/docs-sync.yml` checks the latest polyris release every hour, builds the site
+on it with every docs check, and opens a pull request from `docs-sync/<tag>` that asks its
+`REVIEWER` for a review (a draft one, with the problems, when the build fails); merging it
+deploys. No token is involved, but the repo must allow GitHub Actions to create pull requests.
+To keep an older tag, close the pull request and keep its branch: the workflow proposes a tag
+only once per branch. To preview docs not yet released: `POLYRIS_DOCS_DIR=../polyris npm run dev`.
 
 **Rule 18 — The sidebar is `docs/README.md`.** Each `## Section` with a table of links is a
 group, each row a page, URL `/docs/<section>/<file-name>/`; the row's second column is the
