@@ -40,3 +40,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# docs: generated from the polyris docs by scripts/docs/prepare.ts
+/content/docs/
+/public/docs-assets/

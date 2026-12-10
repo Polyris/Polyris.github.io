@@ -1,4 +1,5 @@
 import { codeToHtml } from "shiki"
+import { CODE_THEME } from "@/lib/code-theme"
 import { heroCode } from "@/lib/dag-code"
 import { siteConfig } from "@/config/site"
 import { Header } from "@/components/marketing/header"
@@ -41,7 +42,7 @@ const jsonLd = {
 }
 
 export default async function Home() {
-  const highlighted = await codeToHtml(heroCode, { lang: "python", theme: "one-dark-pro" })
+  const highlighted = await codeToHtml(heroCode, { lang: "python", theme: CODE_THEME })
 
   return (
     <>

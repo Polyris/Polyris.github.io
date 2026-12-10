@@ -1,6 +1,8 @@
 import Image from "next/image"
 import Link from "next/link"
+import { SiteLogo } from "@/components/marketing/site-logo"
 import { siteConfig } from "@/config/site"
+import { isExternalHref } from "@/lib/utils"
 
 const footerLinks = {
   Product: [
@@ -23,8 +25,7 @@ export function Footer() {
         <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
           <div className="col-span-2 sm:col-span-2">
             <Link href="/" className="inline-flex items-center gap-2">
-              <Image src="/logo-icon.png" alt="" width={26} height={26} className="rounded-[7px]" />
-              <span className="text-foreground font-semibold">{siteConfig.name}</span>
+              <SiteLogo />
             </Link>
             <p className="text-muted-foreground mt-3 max-w-xs text-sm">
               Open-source data pipeline orchestration for AWS teams, developed with ❤️{" "}
@@ -55,8 +56,10 @@ export function Footer() {
                   <li key={label}>
                     <Link
                       href={href}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      {...(isExternalHref(href) && {
+                        target: "_blank",
+                        rel: "noopener noreferrer",
+                      })}
                       className="text-muted-foreground hover:text-foreground text-sm transition-colors"
                     >
                       {label}
