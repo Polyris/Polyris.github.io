@@ -1,11 +1,19 @@
 name: Sync polyris docs
 
-# Publishes the docs of each polyris release at /docs, with no token: every
+# Proposes the docs of each polyris release for /docs, with no token: every
 # hour this asks GitHub for the latest polyris release (a public repo). When it
-# is not the tag polyris-docs.json pins, it builds the site on it with every
-# docs check (prebuild and postbuild), then commits the new tag to main and
-# starts the deploy. A failed check leaves main and the site as they are, and
-# the run shows what failed.
+# is not the tag polyris-docs.json pins and no docs-sync/<tag> branch exists
+# yet, it builds the site on that tag with every docs check (prebuild and
+# postbuild), pushes the new tag to docs-sync/<tag>, and opens a pull request
+# that asks REVIEWER for a review. Merging it deploys. A failed build opens the
+# pull request as a draft, with the problems in its description, and fails the
+# run. To try a tag again, delete its branch.
+#
+# GitHub starts no workflow for a pull request opened with this token, so the
+# pull request shows no CI checks: this run's build is the check, linked from it.
+#
+# Needs "Allow GitHub Actions to create and approve pull requests"
+# (Settings → Actions → General → Workflow permissions).
 #
 # GitHub disables a schedule after 60 days without a commit to the repo; a
 # manual run (Actions → Sync polyris docs → Run workflow) works at any time.
@@ -16,8 +24,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write # commit the new tag to main
-  actions: write # start deploy.yml: a push made with this token starts no workflow
+  contents: write # push the docs-sync/<tag> branch
+  pull-requests: write # open the pull request and ask for the review
 
 concurrency:
   group: docs-sync
@@ -29,6 +37,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       HUSKY: "0" # no git hooks on the runner
+      REVIEWER: maks-koval # asked to review every docs pull request
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,15 +49,20 @@ jobs:
           repo=$(jq -r .repo polyris-docs.json)
           pinned=$(jq -r .tag polyris-docs.json)
           latest=$(gh api "repos/$repo/releases/latest" --jq .tag_name)
+          branch="docs-sync/$latest"
           echo "Pinned: $pinned. Latest release of $repo: $latest."
           if [ "$latest" = "$pinned" ]; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            echo "$branch exists: its pull request is open or was handled. Delete the branch to try again."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           jq --arg tag "$latest" '.tag = $tag' polyris-docs.json > polyris-docs.json.new
           mv polyris-docs.json.new polyris-docs.json
-          echo "changed=true" >> "$GITHUB_OUTPUT"
-          echo "tag=$latest" >> "$GITHUB_OUTPUT"
+          { echo "changed=true"; echo "tag=$latest"; echo "branch=$branch"; } >> "$GITHUB_OUTPUT"
 
       - if: steps.release.outputs.changed == 'true'
         uses: actions/setup-node@v4
@@ -60,16 +74,52 @@ jobs:
         run: npm ci
 
       - name: Build on the new tag, with every docs check
+        id: build
         if: steps.release.outputs.changed == 'true'
-        run: npm run build
+        run: |
+          if npm run build > "$RUNNER_TEMP/build.log" 2>&1; then
+            echo "passed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "passed=false" >> "$GITHUB_OUTPUT"
+          fi
+          cat "$RUNNER_TEMP/build.log"
 
-      - name: Commit the new tag to main and deploy
+      - name: Open the pull request
         if: steps.release.outputs.changed == 'true'
         env:
           TAG: ${{ steps.release.outputs.tag }}
+          BRANCH: ${{ steps.release.outputs.branch }}
+          PASSED: ${{ steps.build.outputs.passed }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
           git commit -m "Publish the polyris $TAG docs" -- polyris-docs.json
-          git push origin HEAD:main
-          gh workflow run deploy.yml --ref main
+          git push origin "$BRANCH"
+          body="$RUNNER_TEMP/body.md"
+          if [ "$PASSED" = "true" ]; then
+            {
+              echo "@$REVIEWER polyris $TAG is out, and the site builds on it with every docs check: [the build]($RUN_URL)."
+              echo
+              echo "Merging this deploys the $TAG docs to https://polyris.io/docs/."
+            } > "$body"
+            gh pr create --base main --head "$BRANCH" --title "Publish the polyris $TAG docs" \
+              --body-file "$body" --assignee "$REVIEWER" --reviewer "$REVIEWER"
+            exit 0
+          fi
+          problems=$(grep -E '^(docs|links): |^  ' "$RUNNER_TEMP/build.log" | tail -n 60)
+          [ -n "$problems" ] || problems=$(tail -n 40 "$RUNNER_TEMP/build.log")
+          {
+            echo "@$REVIEWER polyris $TAG is out, but the site does not build on it: [the build]($RUN_URL)."
+            echo
+            echo '```'
+            echo "$problems"
+            echo '```'
+            echo
+            echo "Fix the docs in polyris (its next release opens a new pull request), or the site here."
+          } > "$body"
+          gh pr create --draft --base main --head "$BRANCH" \
+            --title "Publish the polyris $TAG docs (the build fails)" \
+            --body-file "$body" --assignee "$REVIEWER" --reviewer "$REVIEWER"
+          exit 1
