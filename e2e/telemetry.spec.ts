@@ -7,7 +7,7 @@ test("/telemetry leads to the telemetry docs", async ({ page }) => {
   await page.route(`${siteConfig.telemetry}*`, (route) =>
     route.fulfill({ contentType: "text/html", body: "<h1>Telemetry docs</h1>" }),
   )
-  await page.goto("/telemetry/")
+  await page.goto("/telemetry") // as polyris prints it, without the trailing slash
   await expect(page).toHaveURL(siteConfig.telemetry)
   await expect(page.getByRole("heading", { name: "Telemetry docs" })).toBeVisible()
 })
