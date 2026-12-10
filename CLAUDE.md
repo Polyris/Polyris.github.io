@@ -135,7 +135,10 @@ components composing shadcn primitives — not a design system.
 
 **Rule 6 — No competitor names.** Never mention specific competitors (Airflow, MWAA, Prefect,
 Dagster, etc.) by name in any user-facing copy. Describe the problem space in neutral terms
-("traditional orchestrators", "always-on schedulers") without naming the vendor.
+("traditional orchestrators", "always-on schedulers") without naming the vendor. This rule
+covers the site's own copy. `/docs` renders polyris' docs, which follow polyris'
+`docs/CLAUDE.md`: a published page names another tool only to map its concepts for a reader
+moving from it; comparisons stay in polyris' README, which the site does not publish.
 
 **Rule 7 — Cost figures come only from the polyris README.** Publish an estimate only
 as the polyris README's _Cost_ section states it, with its "as of" date and labeled an
