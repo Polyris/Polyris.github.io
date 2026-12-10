@@ -25,9 +25,9 @@ export function DocsHome({ intro }: { intro: ReactNode }) {
       </div>
 
       {docsSections().map((section) => (
-        <section key={section.title} aria-labelledby={`section-${section.title}`}>
+        <section key={section.id} aria-labelledby={section.id}>
           <h2
-            id={`section-${section.title}`}
+            id={section.id}
             className="text-brand mb-4 text-xs font-semibold tracking-widest uppercase"
           >
             {section.title}

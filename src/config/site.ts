@@ -3,6 +3,9 @@ export const siteConfig = {
   description:
     "Open-source data pipeline orchestration for AWS teams. Define workflows in Python, run them on Step Functions in your own account, and monitor runs in one console.",
   url: "https://polyris.io",
+  // The site's card image (app/opengraph-image.tsx): a page that sets its own
+  // openGraph loses the inherited one, so it names this.
+  ogImage: "/opengraph-image",
   github: "https://github.com/Polyris/polyris",
   // /docs is generated from the polyris docs (scripts/docs/prepare.ts). A page's
   // URL comes from its section and file name in polyris' docs/README.md, so

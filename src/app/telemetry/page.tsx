@@ -7,9 +7,6 @@ import { siteConfig } from "@/config/site"
 const TITLE = "Telemetry"
 const DESCRIPTION =
   "What the Polyris platform's daily telemetry ping sends, and how to turn it off."
-// The site's card image (app/opengraph-image.tsx): a page that sets its own openGraph loses the inherited one.
-const IMAGE = "/opengraph-image"
-
 // Its own card: a link unfurler that does not follow the refresh shows this page, not the home page.
 export const metadata: Metadata = {
   title: TITLE,
@@ -19,14 +16,14 @@ export const metadata: Metadata = {
     url: "/telemetry/",
     title: `${TITLE} | Polyris`,
     description: DESCRIPTION,
-    siteName: "Polyris",
-    images: IMAGE,
+    siteName: siteConfig.name,
+    images: siteConfig.ogImage,
   },
   twitter: {
     card: "summary_large_image",
     title: `${TITLE} | Polyris`,
     description: DESCRIPTION,
-    images: IMAGE,
+    images: siteConfig.ogImage,
   },
 }
 

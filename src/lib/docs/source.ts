@@ -2,7 +2,7 @@ import { loader } from "fumadocs-core/source"
 import { metaSchema, pageSchema } from "fumadocs-core/source/schema"
 import { defineDocs } from "fumadocs-mdx/macro"
 import { z } from "zod"
-import { DOCS_ROUTE } from "@/lib/docs/config"
+import { DOCS_ROUTE, docsPageUrl, docsSectionId } from "@/lib/docs/config"
 
 // content/docs is generated from the polyris docs by scripts/docs/prepare.ts.
 const docs = defineDocs({
@@ -22,13 +22,13 @@ const docs = defineDocs({
 
 export const source = loader({
   baseUrl: DOCS_ROUTE,
-  // With a trailing slash, as the site exports every page (trailingSlash).
-  url: (slugs) => `${[DOCS_ROUTE, ...slugs].join("/")}/`,
   source: docs.toFumadocsSource(),
 })
 
 export interface DocsSection {
   title: string
+  /** Its element id on /docs */
+  id: string
   pages: { title: string; description?: string; url: string }[]
 }
 
@@ -37,12 +37,13 @@ export function docsSections(): DocsSection[] {
   const sections: DocsSection[] = []
   for (const node of source.getPageTree().children) {
     if (node.type === "separator") {
-      sections.push({ title: String(node.name), pages: [] })
+      const title = String(node.name)
+      sections.push({ title, id: docsSectionId(title), pages: [] })
     } else if (node.type === "page" && sections.length > 0) {
       sections[sections.length - 1].pages.push({
         title: String(node.name),
         description: source.getNodePage(node)?.data.description,
-        url: node.url,
+        url: docsPageUrl(node.url),
       })
     }
   }

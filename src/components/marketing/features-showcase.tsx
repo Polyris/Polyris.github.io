@@ -333,8 +333,10 @@ export function FeaturesShowcase({ highlighted }: { highlighted: string }) {
                           daily-analytics/dag.py
                         </span>
                       </div>
+                      {/* not-fumadocs-codeblock: the docs' code-block CSS (globals.css) pads every
+                          .shiki line, which this panel lays out itself. */}
                       <div
-                        className="text-[13px] [&>pre]:overflow-hidden [&>pre]:p-4 [&>pre]:leading-[1.45]"
+                        className="not-fumadocs-codeblock text-[13px] [&>pre]:overflow-hidden [&>pre]:p-4 [&>pre]:leading-[1.45]"
                         dangerouslySetInnerHTML={{ __html: highlighted }}
                       />
                     </Card>

@@ -5,7 +5,13 @@ import { siteConfig } from "../src/config/site"
 // `npm run dev` compiles /docs and each page's markdown on first visit, so the
 // pages these tests open are requested once up front. A click while a page
 // hydrates is lost, so clicks that navigate or open a dialog are retried.
-const WARM_UP = ["/docs/", "/docs/features/dsl/", "/docs/reference/glossary/", "/api/search"]
+const WARM_UP = [
+  "/docs/",
+  siteConfig.quickstart,
+  "/docs/features/dsl/",
+  "/docs/reference/glossary/",
+  "/api/search",
+]
 const FIRST_COMPILE = { timeout: 30_000 }
 const RETRY = { timeout: 5_000 }
 
@@ -29,6 +35,8 @@ test("the header's Docs link opens the docs home", async ({ page }) => {
 
 test("the docs home lists every section's pages as cards", async ({ page }) => {
   await page.goto("/docs/")
+  // A section named by more than one word is a named region too.
+  await expect(page.getByRole("region", { name: "Getting started" })).toBeVisible(FIRST_COMPILE)
   const features = page.getByRole("region", { name: "Features" })
   await expect(features.getByRole("link", { name: /Python DSL reference/ })).toBeVisible(
     FIRST_COMPILE,
