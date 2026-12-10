@@ -100,6 +100,9 @@ polyris-docs.json       # the polyris repo and tag /docs is built from
 scripts/docs/
   prepare.ts            # downloads polyris at that tag, writes content/docs (predev, prebuild)
   transform.ts          # pure: sidebar from docs/README.md, titles, link rewriting, checks
+scripts/links/
+  check-links.ts        # postbuild: every internal link of out/ leads to a page and anchor
+  broken-links.ts       # pure: the check itself
 source.config.ts        # Fumadocs MDX options (the code theme)
 content/docs/           # GENERATED, gitignored — never edit
 src/
@@ -172,7 +175,9 @@ a link to a path missing at the tag or to a heading the page does not have. Do n
 check or skip a file to make the build pass: fix the link in polyris, or keep the previous
 tag until a release has the fix. The site's own links into the docs live in `siteConfig`
 (`docs`, `quickstart`, `docsPages`), and `prepare.ts` fails the build when one is not a page:
-add a new one there, never as a literal in a component.
+add a new one there, never as a literal in a component. After `next build`, `postbuild`
+checks every internal link of `out/` as rendered (pages, files and anchor ids), so a change in
+how Fumadocs makes anchors, or a broken link anywhere on the site, also stops the build.
 
 ## React component rules
 
