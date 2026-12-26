@@ -38,10 +38,11 @@ test("the docs home lists every section's pages as cards", async ({ page }) => {
   // A section named by more than one word is a named region too.
   await expect(page.getByRole("region", { name: "Getting started" })).toBeVisible(FIRST_COMPILE)
   const features = page.getByRole("region", { name: "Features" })
-  await expect(features.getByRole("link", { name: /Python DSL reference/ })).toBeVisible(
+  // A card shows the page's title, then its description. polyris may reword a
+  // description in any release, so this checks that there is one, not its words.
+  await expect(features.getByRole("link", { name: /^Python DSL reference\s+\S/ })).toBeVisible(
     FIRST_COMPILE,
   )
-  await expect(features.getByText("The Python DSL: DAG, task types, trigger rules")).toBeVisible()
 })
 
 test("the quickstart link leads to the quickstart page", async ({ page }) => {

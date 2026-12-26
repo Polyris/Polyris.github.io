@@ -219,6 +219,15 @@ or component files.
 
 ---
 
+## Licensing
+
+**Rule 21 — A font ships with its license.** Every font the site serves, including one that
+`next/font` downloads, has its copyright line in `public/fonts/OFL.txt`; a font under another
+license gets its own license file there. The site's code is Apache 2.0 (`LICENSE`), copyright
+Quintagroup Software OÜ; the README's _License_ section says what that does not cover.
+
+---
+
 ## Commit / PR hygiene
 
 - One logical change per commit.
@@ -244,6 +253,8 @@ for both the current static export and the future full SSR setup — do not chan
 Playwright tests must check visible, meaningful content (headings, labels, button text) —
 not bare structural elements like `<main>` or `<section>` that are always present regardless
 of whether child components rendered correctly.
+Do not quote the text of polyris' docs (a card's description, a paragraph): any release may
+reword it.
 
 **Rule 20 — E2E on the dev server: warm up, then retry clicks.** `npm run dev` compiles a
 route on its first request, and a click during hydration is lost. Request the routes a test

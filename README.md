@@ -1,36 +1,41 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Polyris website
 
-## Getting Started
+The source of [polyris.io](https://polyris.io): the landing page and the docs of [polyris](https://github.com/Polyris/polyris), open-source data pipeline orchestration for AWS teams. It is a static Next.js site, hosted on GitHub Pages.
 
-First, run the development server:
+## Run it
+
+Needs Node.js `^22.15.0 || >=23.5.0`.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm ci
+npm run dev # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Before a pull request:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm run lint && npm run typecheck && npm run build && npm run test:run
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+`npm run build` writes the site to `out/`. A push to `main` deploys it.
 
-## Learn More
+## The docs
 
-To learn more about Next.js, take a look at the following resources:
+The pages under `/docs` are not in this repository. Each build generates them from the [`docs/` folder of polyris](https://github.com/Polyris/polyris/tree/main/docs), at the release named in `polyris-docs.json`. To change a page, change it there; an hourly workflow picks up the docs of each new polyris release.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+To preview docs that are not released yet, with polyris checked out next to this repository:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+POLYRIS_DOCS_DIR=../polyris npm run dev
+```
 
-## Deploy on Vercel
+The rules for the site's code, design and copy are in [CLAUDE.md](CLAUDE.md).
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## License
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Copyright 2026 Quintagroup Software OÜ. Licensed under the [Apache License 2.0](LICENSE).
+
+The Apache License does not cover:
+
+- **The fonts.** Fixel and Geist Mono belong to their authors and are under the [SIL Open Font License 1.1](public/fonts/OFL.txt).
+- **The names and logos.** The Polyris and Quintagroup names and logos, image files included, are not licensed. How you may use the Polyris ones: [trademark policy](https://github.com/Polyris/polyris/blob/main/docs/reference/TRADEMARK.md).

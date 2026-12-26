@@ -72,9 +72,7 @@ export function Footer() {
         </div>
 
         <div className="border-border/40 mt-10 border-t pt-6">
-          <p className="text-muted-foreground text-xs">
-            © {new Date().getFullYear()} Quintagroup. All rights reserved.
-          </p>
+          <p className="text-muted-foreground text-xs">© {new Date().getFullYear()} Quintagroup</p>
         </div>
       </div>
     </footer>
