@@ -253,6 +253,8 @@ for both the current static export and the future full SSR setup — do not chan
 Playwright tests must check visible, meaningful content (headings, labels, button text) —
 not bare structural elements like `<main>` or `<section>` that are always present regardless
 of whether child components rendered correctly.
+Do not quote the text of polyris' docs (a card's description, a paragraph): any release may
+reword it.
 
 **Rule 20 — E2E on the dev server: warm up, then retry clicks.** `npm run dev` compiles a
 route on its first request, and a click during hydration is lost. Request the routes a test
