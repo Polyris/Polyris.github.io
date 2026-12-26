@@ -219,6 +219,14 @@ or component files.
 
 ---
 
+## Licensing
+
+**Rule 21 — A font ships with its license.** Every font the site serves, including one that
+`next/font` downloads, has its copyright line in `public/fonts/OFL.txt`; a font under another
+license gets its own license file there.
+
+---
+
 ## Commit / PR hygiene
 
 - One logical change per commit.
