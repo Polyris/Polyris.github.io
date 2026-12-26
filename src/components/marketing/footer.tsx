@@ -73,7 +73,7 @@ export function Footer() {
 
         <div className="border-border/40 mt-10 border-t pt-6">
           <p className="text-muted-foreground text-xs">
-            © {new Date().getFullYear()} Quintagroup. All rights reserved.
+            © {new Date().getFullYear()} Quintagroup Software OÜ
           </p>
         </div>
       </div>

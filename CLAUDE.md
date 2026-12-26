@@ -223,7 +223,8 @@ or component files.
 
 **Rule 21 — A font ships with its license.** Every font the site serves, including one that
 `next/font` downloads, has its copyright line in `public/fonts/OFL.txt`; a font under another
-license gets its own license file there.
+license gets its own license file there. The site's code is Apache 2.0 (`LICENSE`), copyright
+Quintagroup Software OÜ; the README's _License_ section says what that does not cover.
 
 ---
 

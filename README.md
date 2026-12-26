@@ -30,3 +30,12 @@ POLYRIS_DOCS_DIR=../polyris npm run dev
 ```
 
 The rules for the site's code, design and copy are in [CLAUDE.md](CLAUDE.md).
+
+## License
+
+Copyright 2026 Quintagroup Software OÜ. Licensed under the [Apache License 2.0](LICENSE).
+
+The Apache License does not cover:
+
+- **The fonts.** Fixel and Geist Mono belong to their authors and are under the [SIL Open Font License 1.1](public/fonts/OFL.txt).
+- **The names and logos.** The Polyris and Quintagroup names and logos, image files included, are not licensed. How you may use the Polyris ones: [trademark policy](https://github.com/Polyris/polyris/blob/main/docs/reference/TRADEMARK.md).
