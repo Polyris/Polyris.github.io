@@ -1,14 +1,15 @@
 name: Sync polyris docs
 
-# Publishes the docs of each polyris release at /docs, with no token: every
-# hour this asks GitHub for the latest polyris release (a public repo). When it
-# is not the tag polyris-docs.json pins, it builds the site on it with every
-# docs check (prebuild and postbuild) and runs the E2E tests, then commits the
-# new tag to main and starts the deploy. A failed check leaves main and the site
-# as they are, and the run shows what failed.
+# Publishes the docs of each polyris release at /docs, with no token: this asks
+# GitHub for the latest polyris release (a public repo). When it is not the tag
+# polyris-docs.json pins, it builds the site on it with every docs check
+# (prebuild and postbuild) and runs the E2E tests, then commits the new tag to
+# main and starts the deploy. A failed check leaves main and the site as they
+# are; the run shows what failed and keeps the Playwright report for 7 days.
 #
-# GitHub disables a schedule after 60 days without a commit to the repo; a
-# manual run (Actions → Sync polyris docs → Run workflow) works at any time.
+# The schedule is hourly, but GitHub often starts it hours late, and disables it
+# after 60 days without a commit to the repo. A manual run (Actions → Sync
+# polyris docs → Run workflow) works at any time.
 
 on:
   schedule:
@@ -65,10 +66,19 @@ jobs:
 
       # ci.yml runs them on pull requests only, and this commits straight to main.
       - name: Run the E2E tests on the new tag
+        id: e2e
         if: steps.release.outputs.changed == 'true'
         run: |
           npx playwright install --with-deps chromium
           npm run test:e2e
+
+      - name: Upload Playwright report
+        if: failure() && steps.e2e.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
 
       - name: Commit the new tag to main and deploy
         if: steps.release.outputs.changed == 'true'
