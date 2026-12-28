@@ -161,9 +161,10 @@ anchors from the README's headings. When polyris ships a minor release, re-check
 `public/docs-assets/` are written by `npm run docs:prepare` and gitignored: never edit or
 commit them. To change a page, change it in polyris. A release's docs publish themselves:
 `.github/workflows/docs-sync.yml` checks the latest polyris release every hour and, when the
-site builds on it with every docs check, commits the new tag to `main` and deploys; no token
-is involved. To hold the docs at an older tag, disable that workflow before pinning the tag
-by hand. To preview docs not yet released: `POLYRIS_DOCS_DIR=../polyris npm run dev`.
+site builds on it with every docs check and passes the E2E tests, commits the new tag to `main`
+and deploys; no token is involved. To hold the docs at an older tag, disable that workflow
+before pinning the tag by hand. To preview docs not yet released:
+`POLYRIS_DOCS_DIR=../polyris npm run dev`.
 
 **Rule 18 — The sidebar is `docs/README.md`.** Each `## Section` with a table of links is a
 group, each row a page, URL `/docs/<section>/<file-name>/`; the row's second column is the
