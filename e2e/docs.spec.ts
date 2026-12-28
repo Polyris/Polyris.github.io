@@ -49,6 +49,8 @@ test("the docs home lists every section's pages as cards", async ({ page }) => {
 test("the quickstart link leads to the quickstart page", async ({ page }) => {
   await page.goto(siteConfig.quickstart)
   await expect(page.getByRole("heading", { level: 1, name: /Quickstart/ })).toBeVisible()
+  // Only an older version is closed to search engines.
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "index, follow")
 })
 
 test("the sidebar opens a page and links between pages work", async ({ page }) => {

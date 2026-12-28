@@ -90,3 +90,25 @@ test("search finds the pages of the version being read", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Glossary" })).toBeVisible(FIRST_COMPILE)
   await expect(page).toHaveURL((url) => url.pathname.startsWith(`${OLDER.route}/`))
 })
+
+test("each version's search index holds only its own pages", async ({ request }) => {
+  // The index has page URLs without the final slash.
+  const quickstartIn = (index: string, route: string) =>
+    index.includes(`"${quickstartOf(route).slice(0, -1)}"`)
+
+  for (const [version, other] of [
+    [LATEST_DOCS, OLDER],
+    [OLDER, LATEST_DOCS],
+  ]) {
+    const response = await request.get(`${DOCS_SEARCH_ROUTE}/${docsSearchFile(version)}`)
+    const index = await response.text()
+    expect(quickstartIn(index, version.route)).toBe(true)
+    expect(quickstartIn(index, other.route)).toBe(false)
+  }
+})
+
+test("the sitemap lists the latest docs only", async ({ request }) => {
+  const sitemap = await (await request.get("/sitemap.xml")).text()
+  expect(sitemap).toContain(`${siteConfig.url}${siteConfig.quickstart}`)
+  expect(sitemap).not.toContain(`${siteConfig.url}${OLDER.route}/`)
+})

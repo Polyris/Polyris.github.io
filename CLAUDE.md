@@ -98,7 +98,8 @@ Every page must render correctly in light and dark. Verify by toggling
 ```
 polyris-docs.json       # the polyris repo and the tags /docs is built from, one per version
 scripts/docs/
-  pin-releases.mjs      # picks those tags from polyris' releases (docs-sync.yml runs it)
+  releases.mjs          # pure: picks those tags from polyris' releases
+  pin-releases.mjs      # writes them to polyris-docs.json (docs-sync.yml runs it)
   prepare.ts            # downloads polyris at those tags, writes content/docs (predev, prebuild)
   transform.ts          # pure: sidebar from docs/README.md, titles, link rewriting, checks
 scripts/links/
@@ -180,7 +181,7 @@ version is kept for its readers, not for search engines: every page opens with a
 leads to the latest page made from the same polyris file, is `noindex`, and is not in the
 sitemap; its search covers only itself, and its install commands name its release. To see the
 menu while there is one version, set `"older": ["v1.3.2"]` in `polyris-docs.json` and do not
-commit it; `ci.yml` does the same for the menu's E2E tests.
+commit it; `ci.yml` does the same to build and test two versions.
 
 **Rule 18 — The sidebar is `docs/README.md`.** Each `## Section` with a table of links is a
 group, each row a page, URL `/docs/<section>/<file-name>/`; the row's second column is the

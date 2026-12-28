@@ -1,6 +1,10 @@
 // @vitest-environment node
+import { execFileSync } from "node:child_process"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
 import { describe, expect, it } from "vitest"
-import { pinReleases } from "../../scripts/docs/pin-releases.mjs"
+import { pinReleases } from "../../scripts/docs/releases.mjs"
 import { docsVersion, docsVersionAt } from "@/lib/docs/config"
 
 const PINNED = { repo: "Polyris/polyris", tag: "v1.4.2", older: [], skip: [] }
@@ -78,6 +82,42 @@ describe("pinReleases", () => {
 
   it("refuses a list without a release to publish", () => {
     expect(() => pinReleases(PINNED, [""])).toThrow("no release to publish")
+  })
+})
+
+// As docs-sync.yml runs it, on a copy: with nothing printed, the workflow stops there.
+describe("pin-releases.mjs", () => {
+  const SCRIPTS = "scripts/docs"
+
+  function run(pinned: typeof PINNED, tags: string[]) {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "pin-releases-"))
+    try {
+      fs.mkdirSync(path.join(root, SCRIPTS), { recursive: true })
+      for (const script of ["pin-releases.mjs", "releases.mjs"]) {
+        fs.copyFileSync(path.join(SCRIPTS, script), path.join(root, SCRIPTS, script))
+      }
+      const file = path.join(root, "polyris-docs.json")
+      fs.writeFileSync(file, JSON.stringify(pinned))
+      const printed = execFileSync(
+        process.execPath,
+        [path.join(root, SCRIPTS, "pin-releases.mjs")],
+        { input: tags.join("\n"), encoding: "utf8" },
+      )
+      return { printed, pinned: JSON.parse(fs.readFileSync(file, "utf8")) }
+    } finally {
+      fs.rmSync(root, { recursive: true })
+    }
+  }
+
+  it("pins the new releases and prints their tags", () => {
+    expect(run(PINNED, ["v1.5.0", "v1.4.3", "v1.4.2"])).toEqual({
+      printed: "v1.5.0, v1.4.3\n",
+      pinned: { ...PINNED, tag: "v1.5.0", older: ["v1.4.3"] },
+    })
+  })
+
+  it("prints nothing when nothing is new", () => {
+    expect(run(PINNED, ["v1.4.2", "v1.4.1"])).toEqual({ printed: "", pinned: PINNED })
   })
 })
 
