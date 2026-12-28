@@ -1,7 +1,11 @@
 // Decides which polyris releases /docs is built from, and writes them to
-// polyris-docs.json. It reads every published release tag from stdin, one per
-// line. The latest docs come from the newest release; each earlier minor version,
-// down to `oldest`, keeps the docs of its own newest release.
+// polyris-docs.json. It reads every published release tag from stdin, one per line.
+//
+// - `tag`, the latest docs: the newest release.
+// - `older`: the minor versions that were the latest here before, each at its own
+//   newest release. A version the site never had stays out: its docs may be the ones
+//   that failed the checks, and they would hold back every release after it.
+// - `skip`, kept by hand: releases whose docs the site must not use.
 //
 // Prints the tags it added (the newest one if it only removed some), and nothing
 // when nothing changed. docs-sync.yml runs it before `npm ci`, so it needs only Node.
@@ -12,11 +16,11 @@ import { fileURLToPath } from "node:url"
 const PINNED_FILE = new URL("../../polyris-docs.json", import.meta.url)
 const RELEASE_TAG = /^v\d+\.\d+\.\d+$/
 
-/** @typedef {{ repo: string, tag: string, older: string[], oldest: string }} PinnedDocs */
+/** @typedef {{ repo: string, tag: string, older: string[], skip: string[] }} PinnedDocs */
 
-/** @param {string} version e.g. v1.4.2 or 1.4 */
-function numbers(version) {
-  return version.replace(/^v/, "").split(".").map(Number)
+/** @param {string} tag e.g. v1.4.2 */
+function numbers(tag) {
+  return tag.slice(1).split(".").map(Number)
 }
 
 /**
@@ -26,7 +30,7 @@ function numbers(version) {
 function compare(a, b) {
   const [left, right] = [numbers(a), numbers(b)]
   for (let i = 0; i < 3; i++) {
-    const difference = (left[i] ?? 0) - (right[i] ?? 0)
+    const difference = left[i] - right[i]
     if (difference !== 0) return difference
   }
   return 0
@@ -46,12 +50,16 @@ function minorOf(tag) {
  */
 export function pinReleases(pinned, tags) {
   const releases = tags
-    .filter((tag) => RELEASE_TAG.test(tag) && compare(tag, pinned.oldest) >= 0)
+    .filter((tag) => RELEASE_TAG.test(tag) && !pinned.skip.includes(tag))
     .sort((a, b) => compare(b, a))
-  const [tag, ...older] = releases.filter(
-    (release, i) => i === 0 || minorOf(release) !== minorOf(releases[i - 1]),
-  )
-  if (tag === undefined) throw new Error(`polyris has no release from ${pinned.oldest} on`)
+  if (releases.length === 0) throw new Error("polyris has no release to publish")
+
+  const onSite = new Set([pinned.tag, ...pinned.older].map(minorOf))
+  const [tag, ...older] = releases.filter((release, i) => {
+    if (i === 0) return true
+    const minor = minorOf(release)
+    return minor !== minorOf(releases[i - 1]) && onSite.has(minor)
+  })
   return { ...pinned, tag, older }
 }
 

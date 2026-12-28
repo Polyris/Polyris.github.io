@@ -166,19 +166,21 @@ GitHub often runs hours late, and, when the site builds on the new ones with eve
 and passes the E2E tests, commits their tags to `main` and deploys; no token is involved. When
 an E2E test fails only because polyris renamed a page or a section, the pull request that
 corrects the test also sets the new tags in `polyris-docs.json`: CI tests the docs at the pinned
-tags. To hold the docs at an older tag, disable that workflow before pinning the tag by hand. To
-preview docs not yet released: `POLYRIS_DOCS_DIR=../polyris npm run dev`.
+tags. To keep a release's docs off the site, add its tag to `skip` there: the next run takes the
+release before it. To preview docs not yet released: `POLYRIS_DOCS_DIR=../polyris npm run dev`.
 
 **Rule 22 — One version of the docs per polyris minor version.** `/docs/` is polyris' newest
-release (`tag`). Each earlier minor version from `oldest` on is at `/docs/<minor>/`, as its own
-last release has it (`older`). `scripts/docs/pin-releases.mjs` keeps `tag` and `older`; to stop
-serving old versions, raise `oldest`, and the next docs-sync run drops them. The version menu is
-Fumadocs' own: `prepare.ts` writes each version to a folder with `"root": "version"`, and the
-menu shows once there are two. An older version is kept for its readers, not for search engines:
-every page opens with a notice that leads to the latest page made from the same polyris file, is
-`noindex`, and is not in the sitemap; its search covers only itself, and its install commands
-name its release. To see the menu while there is one version, set `"older": ["v1.3.2"]` in
-`polyris-docs.json` and do not commit it; `ci.yml` does the same for the menu's E2E tests.
+release (`tag`). When a new minor version takes its place, the version it follows moves to
+`/docs/<minor>/` and stays there, at its own last release (`older`). `docs-sync.yml` keeps both
+with `scripts/docs/pin-releases.mjs`; a version that never was the latest here does not join, so
+a release whose docs fail the checks cannot hold back the ones after it. To stop serving an old
+version, remove it from `older`. The version menu is Fumadocs' own: `prepare.ts` writes each
+version to a folder with `"root": "version"`, and the menu shows once there are two. An older
+version is kept for its readers, not for search engines: every page opens with a notice that
+leads to the latest page made from the same polyris file, is `noindex`, and is not in the
+sitemap; its search covers only itself, and its install commands name its release. To see the
+menu while there is one version, set `"older": ["v1.3.2"]` in `polyris-docs.json` and do not
+commit it; `ci.yml` does the same for the menu's E2E tests.
 
 **Rule 18 — The sidebar is `docs/README.md`.** Each `## Section` with a table of links is a
 group, each row a page, URL `/docs/<section>/<file-name>/`; the row's second column is the
@@ -197,8 +199,9 @@ numbered over the whole file, so a link written for GitHub opens the same headin
 **Rule 19 — A broken docs link fails the build; fix it in polyris.** `transform.ts` rejects
 a link to a path missing at the tag, and an anchor its target lacks: a heading a published page
 keeps, a section `/docs` shows, or a heading of a Markdown file the link leads to on GitHub. Do not loosen the
-check or skip a file to make the build pass: fix the link in polyris, or keep the previous
-tag until a release has the fix. The site's own links into the docs live in `siteConfig`
+check or skip a file to make the build pass: fix the link in polyris; until a release has the
+fix, the site stays at the one before. An older version's release can no longer be corrected:
+add its tag to `skip` in `polyris-docs.json`. The site's own links into the docs live in `siteConfig`
 (`docs`, `quickstart`, `docsPages`), and `prepare.ts` fails the build when one is not a page
 of the latest version: add a new one there, never as a literal in a component. After
 `next build`, `postbuild` checks every internal link of `out/` as rendered (pages, files and

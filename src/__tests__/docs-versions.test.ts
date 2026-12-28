@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { pinReleases } from "../../scripts/docs/pin-releases.mjs"
 import { docsVersion, docsVersionAt } from "@/lib/docs/config"
 
-const PINNED = { repo: "Polyris/polyris", tag: "v1.4.2", older: [], oldest: "1.4" }
+const PINNED = { repo: "Polyris/polyris", tag: "v1.4.2", older: [], skip: [] }
 
 describe("pinReleases", () => {
   it("changes nothing without a new release", () => {
@@ -22,12 +22,11 @@ describe("pinReleases", () => {
     })
   })
 
-  it("misses no release when several came since the last run", () => {
-    const tags = ["v1.4.2", "v1.4.3", "v1.5.0", "v1.5.1", "v1.6.0"]
-    expect(pinReleases(PINNED, tags)).toEqual({
+  it("keeps them at the last patch, even if it came since the last run", () => {
+    expect(pinReleases(PINNED, ["v1.5.0", "v1.4.3", "v1.4.2"])).toEqual({
       ...PINNED,
-      tag: "v1.6.0",
-      older: ["v1.5.1", "v1.4.3"],
+      tag: "v1.5.0",
+      older: ["v1.4.3"],
     })
   })
 
@@ -39,23 +38,46 @@ describe("pinReleases", () => {
     })
   })
 
+  it("leaves out a version the site never had: its docs may have failed the checks", () => {
+    expect(pinReleases(PINNED, ["v1.6.0", "v1.5.0", "v1.4.2"])).toEqual({
+      ...PINNED,
+      tag: "v1.6.0",
+      older: ["v1.4.2"],
+    })
+  })
+
+  it("does not bring back a version removed by hand", () => {
+    const pinned = { ...PINNED, tag: "v1.6.0", older: ["v1.5.1"] }
+    expect(pinReleases(pinned, ["v1.4.3", "v1.5.1", "v1.6.0"])).toEqual(pinned)
+  })
+
+  it("uses no release in `skip`, new or old", () => {
+    const pinned = { ...PINNED, tag: "v1.5.0", older: ["v1.4.2"], skip: ["v1.5.1", "v1.4.3"] }
+    expect(pinReleases(pinned, ["v1.5.1", "v1.5.0", "v1.4.3", "v1.4.2"])).toEqual(pinned)
+  })
+
+  it("goes back to the release before when the newest one is withdrawn or skipped", () => {
+    const pinned = { ...PINNED, tag: "v1.5.0", older: ["v1.4.2"] }
+    expect(pinReleases(pinned, ["v1.4.2", "v1.4.1"])).toEqual(PINNED)
+    expect(pinReleases({ ...pinned, skip: ["v1.5.0"] }, ["v1.5.0", "v1.4.2"])).toEqual({
+      ...PINNED,
+      skip: ["v1.5.0"],
+    })
+  })
+
   it("orders versions as numbers", () => {
-    const { tag, older } = pinReleases(PINNED, ["v1.9.10", "v1.10.0", "v1.9.9", "v1.4.2"])
+    const pinned = { ...PINNED, tag: "v1.9.9", older: ["v1.4.2"] }
+    const { tag, older } = pinReleases(pinned, ["v1.9.10", "v1.10.0", "v1.9.9", "v1.4.2"])
     expect([tag, ...older]).toEqual(["v1.10.0", "v1.9.10", "v1.4.2"])
   })
 
-  it("drops the versions before `oldest`", () => {
-    const pinned = { ...PINNED, tag: "v1.6.0", older: ["v1.5.1", "v1.4.3"], oldest: "1.5" }
-    expect(pinReleases(pinned, ["v1.4.3", "v1.5.1", "v1.6.0"]).older).toEqual(["v1.5.1"])
-  })
-
-  it("skips tags that are not releases of a version", () => {
+  it("passes over tags that are not releases of a version", () => {
     const tags = ["", "nightly", "v2.0.0-rc.1", "v1.5", "v1.4.2"]
     expect(pinReleases(PINNED, tags)).toEqual(PINNED)
   })
 
   it("refuses a list without a release to publish", () => {
-    expect(() => pinReleases(PINNED, ["v1.3.2"])).toThrow("no release from 1.4 on")
+    expect(() => pinReleases(PINNED, [""])).toThrow("no release to publish")
   })
 })
 

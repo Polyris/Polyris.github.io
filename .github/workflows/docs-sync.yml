@@ -2,8 +2,8 @@ name: Sync polyris docs
 
 # Publishes the docs of each polyris release at /docs, with no token: this asks
 # GitHub for the polyris releases (a public repo). When polyris-docs.json does not
-# pin the newest one, or the newest one of an earlier minor version, it builds the
-# site on them with every docs check (prebuild and postbuild) and runs the E2E
+# pin the newest one, or the newest one of an earlier version it lists, it builds
+# the site on them with every docs check (prebuild and postbuild) and runs the E2E
 # tests, then commits the new tags to main and starts the deploy. A failed check
 # leaves main and the site as they are; the run shows what failed and keeps the
 # Playwright report for 7 days.

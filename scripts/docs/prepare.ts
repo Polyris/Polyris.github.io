@@ -119,9 +119,14 @@ function write({ version, dir, label, result }: PreparedDocs): void {
 async function main(): Promise<void> {
   const prepared = await Promise.all(DOCS_VERSIONS.map(transformVersion))
   const failed = prepared.filter(({ result }) => result.errors.length > 0)
-  for (const { label, result } of failed) {
+  for (const { version, label, result } of failed) {
     console.error(`docs: ${result.errors.length} problem(s) in ${label}:`)
     for (const error of result.errors) console.error(`  ${error}`)
+    if (!version.latest) {
+      console.error(
+        `  An older release cannot be corrected: to keep the one before it, add "${version.tag}" to "skip" in polyris-docs.json`,
+      )
+    }
   }
   if (failed.length > 0) process.exit(1)
 
