@@ -276,7 +276,10 @@ reword it.
 **Rule 20 — E2E on the dev server: warm up, then retry clicks.** `npm run dev` compiles a
 route on its first request, and a click during hydration is lost. Request the routes a test
 opens in `beforeAll`, and wrap a click that navigates or opens a dialog in
-`expect(async () => { click; expect result }).toPass()` (see `e2e/docs.spec.ts`).
+`expect(async () => { click; expect result }).toPass()` (see `e2e/docs.spec.ts`). When a page
+could show something stale until a request ends, delay that request in the test (`page.route`,
+see `e2e/docs-versions.spec.ts`): on a fast machine the request wins, and the bug shows only in
+CI and to readers on a slow connection.
 
 **Rule 14 — Scope Playwright locators to their container.**
 Never use a bare `page.getByRole("link", { name: "X" })` when the same text appears in

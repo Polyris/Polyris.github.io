@@ -72,7 +72,13 @@ test("search finds the pages of the version being read", async ({ page }) => {
     await expect(dialog.getByText("Glossary").first()).toBeVisible(FIRST_COMPILE)
   }
 
-  // The latest version's index is loaded first, so that it could be searched by mistake.
+  // The older version's index comes late, as on a slow connection. Until it does, the
+  // dialog must not offer what the search before found in the latest version.
+  await page.route(`**${DOCS_SEARCH_ROUTE}/${docsSearchFile(OLDER)}`, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2_000))
+    await route.continue()
+  })
+
   await page.goto(siteConfig.quickstart)
   await search("trigger rule")
   await page.keyboard.press("Escape")
