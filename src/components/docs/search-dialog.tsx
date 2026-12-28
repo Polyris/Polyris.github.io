@@ -12,11 +12,14 @@ import {
   SearchDialogOverlay,
   type SharedProps,
 } from "fumadocs-ui/components/dialog/search"
+import { usePathname } from "next/navigation"
+import { DOCS_SEARCH_ROUTE, docsSearchFile, docsVersionAt } from "@/lib/docs/config"
 
-// The site is a static export, so the search index is a file the build
-// writes (src/app/api/search/route.ts) and the browser searches it.
+// The site is a static export, so a version's search index is a file the build
+// writes (src/app/api/search/[file]/route.ts) and the browser searches it.
 export default function DocsSearchDialog(props: SharedProps) {
-  const search = useStaticSearch()
+  const version = docsVersionAt(usePathname())
+  const search = useStaticSearch({ from: `${DOCS_SEARCH_ROUTE}/${docsSearchFile(version)}` })
 
   return (
     <SearchDialog {...search} {...props}>

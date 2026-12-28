@@ -13,6 +13,8 @@
 //   the file's name ("DSL.md", "DSL.md#trigger-rules") becomes the page's title
 //   ("Python DSL reference § Trigger rules"). A link to anything else in the
 //   repo leads to GitHub at the same tag.
+// - An older version's pages stay within it: its links, its images, and its
+//   install commands, which name its release instead of taking the newest one.
 // - A link to a path that does not exist at that tag, or an anchor to a heading
 //   the target does not have, is an error, and the build stops.
 
@@ -24,7 +26,7 @@ import remarkGfm from "remark-gfm"
 import remarkParse from "remark-parse"
 import { unified } from "unified"
 import { visit } from "unist-util-visit"
-import { DOCS_ROUTE, docsSectionId } from "../../src/lib/docs/config"
+import { type DocsVersion, docsSectionId, docsVersionLabel } from "../../src/lib/docs/config"
 import { isExternalUrl, tryDecode } from "../lib/urls"
 
 export const INDEX_PATH = "docs/README.md"
@@ -45,6 +47,10 @@ export const UNPUBLISHED = [
   "docs/decisions/", // the ADRs, which the index's Contributing section links to
 ]
 
+// polyris' install command, up to the shell it pipes to: without POLYRIS_REF there,
+// the installer takes the newest release.
+const INSTALL_COMMAND = /\/releases\/latest\/download\/install\.sh \| (?=(?:ba)?sh\b)/g
+
 const CONTENTS_HEADING = "Contents"
 // The index page's name in the sidebar; /docs shows its own heading.
 export const INDEX_TITLE = "Overview"
@@ -58,12 +64,12 @@ export interface RepoFiles {
 export interface TransformOptions {
   /** e.g. https://github.com/Polyris/polyris */
   repoUrl: string
-  /** The git tag the files come from, e.g. v1.4.0 */
-  tag: string
+  /** The version the files belong to: `RepoFiles` holds the repo at its tag */
+  version: DocsVersion
 }
 
 export interface OutputFile {
-  /** Relative to content/docs */
+  /** Relative to the version's folder in content/docs */
   path: string
   content: string
 }
@@ -86,7 +92,7 @@ export interface TransformResult {
 interface Page {
   source: string
   url: string
-  /** Relative to content/docs */
+  /** Relative to the version's folder in content/docs */
   file: string
   description: string
   section: string
@@ -225,8 +231,13 @@ function isDirectory(repo: RepoFiles, repoPath: string): boolean {
   return false
 }
 
-/** The sections of docs/README.md, each with the pages its table links to. */
-function readIndex(repo: RepoFiles): Section[] {
+/** Where a version's images are served: a release may change a file and keep its name. */
+function assetsRoute(version: DocsVersion): string {
+  return version.latest ? ASSETS_ROUTE : `${ASSETS_ROUTE}/${version.name}`
+}
+
+/** The sections of docs/README.md, each with the pages its table links to, served under `route`. */
+function readIndex(repo: RepoFiles, route: string): Section[] {
   const tree = parse(repo.read(INDEX_PATH))
   const sections: Section[] = []
   let current: Section | null = null
@@ -252,7 +263,7 @@ function readIndex(repo: RepoFiles): Section[] {
       const slug = pageSlug(source)
       current.pages.push({
         source,
-        url: `${DOCS_ROUTE}/${current.slug}/${slug}/`,
+        url: `${route}/${current.slug}/${slug}/`,
         file: `${current.slug}/${slug}.md`,
         description: second ? toString(second).trim() : "",
         section: current.title,
@@ -347,21 +358,22 @@ class LinkRewriter {
       return null
     }
 
-    const { repoUrl, tag } = this.options
+    const { repoUrl, version } = this.options
+    const { tag, route } = version
     if (isImage) {
       if (!this.repo.paths.has(target)) {
         this.errors.push(`${fromFile}: image "${url}" does not exist at ${tag}`)
         return null
       }
-      const to = `${ASSETS_ROUTE.slice(1)}/${target}`
+      const to = `${assetsRoute(version).slice(1)}/${target}`
       this.assets.set(target, { from: target, to })
       return { url: `/${encodePath(to)}` }
     }
 
     const anchor = hash.slice(1)
     if (target === INDEX_PATH) {
-      if (anchor) this.heading(fromFile, url, "/docs", anchor, this.indexAnchors)
-      return { url: `${DOCS_ROUTE}/${hash}` }
+      if (anchor) this.heading(fromFile, url, route, anchor, this.indexAnchors)
+      return { url: `${route}/${hash}` }
     }
     const page = this.pagesBySource.get(target)
     if (page) {
@@ -500,6 +512,7 @@ function headingIdEdits(doc: Parsed, cuts: Edit[]): Edit[] {
 }
 
 interface PageContext {
+  version: DocsVersion
   rewriter: LinkRewriter
   parsed: (source: string) => Parsed
   view: (source: string) => PageView
@@ -519,21 +532,25 @@ function renderPage(
   if (links.keptDefinitions.length > 0) {
     body = `${body.trimEnd()}\n\n${links.keptDefinitions.join("\n")}\n`
   }
+  if (!context.version.latest) {
+    body = body.replace(INSTALL_COMMAND, `$&POLYRIS_REF=${context.version.tag} `)
+  }
   return frontmatter({ ...fields, source }) + body.trimStart()
 }
 
 export function transformDocs(repo: RepoFiles, options: TransformOptions): TransformResult {
+  const { version } = options
   const errors: string[] = []
   if (!repo.paths.has(INDEX_PATH)) {
     return {
       files: [],
       assets: [],
       urls: [],
-      errors: [`${INDEX_PATH} does not exist at ${options.tag}`],
+      errors: [`${INDEX_PATH} does not exist at ${version.tag}`],
     }
   }
 
-  const indexed = readIndex(repo)
+  const indexed = readIndex(repo, version.route)
   const sections = indexed.filter((s) => !EXCLUDED_SECTIONS.includes(s.title))
   const pagesBySource = new Map<string, Page>()
   const urls = new Set<string>()
@@ -548,9 +565,10 @@ export function transformDocs(repo: RepoFiles, options: TransformOptions): Trans
   }
 
   // Every .md file under docs/ is published, linked from an excluded section, or
-  // unpublished on purpose.
+  // unpublished on purpose. Only the latest docs can still be corrected, so an
+  // older version may hold files that UNPUBLISHED no longer names.
   const accounted = new Set([INDEX_PATH, ...indexed.flatMap((s) => s.pages.map((p) => p.source))])
-  for (const repoPath of [...repo.paths].sort()) {
+  for (const repoPath of version.latest ? [...repo.paths].sort() : []) {
     if (!repoPath.startsWith("docs/") || !repoPath.endsWith(".md")) continue
     if (accounted.has(repoPath) || isUnpublished(repoPath)) continue
     errors.push(
@@ -585,6 +603,7 @@ export function transformDocs(repo: RepoFiles, options: TransformOptions): Trans
 
   const indexAnchors = new Map(sections.map((s) => [docsSectionId(s.title), s.title]))
   const context: PageContext = {
+    version,
     rewriter: new LinkRewriter(repo, options, pagesBySource, parsed, view, indexAnchors, errors),
     parsed,
     view,
@@ -603,6 +622,9 @@ export function transformDocs(repo: RepoFiles, options: TransformOptions): Trans
     {
       path: "meta.json",
       content: JSON.stringify({
+        // Fumadocs shows the folders with the same `root` as one menu, by their titles.
+        title: docsVersionLabel(version),
+        root: "version",
         pages: ["index", ...sections.flatMap((s) => [`---${s.title}---`, `...${s.slug}`])],
       }),
     },
@@ -624,7 +646,7 @@ export function transformDocs(repo: RepoFiles, options: TransformOptions): Trans
   return {
     files,
     assets: [...context.rewriter.assets.values()],
-    urls: [`${DOCS_ROUTE}/`, ...[...pagesBySource.values()].map((page) => page.url)],
+    urls: [`${version.route}/`, ...[...pagesBySource.values()].map((page) => page.url)],
     errors,
   }
 }

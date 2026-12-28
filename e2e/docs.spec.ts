@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test"
 
 import { siteConfig } from "../src/config/site"
+import { DOCS_SEARCH_ROUTE, docsSearchFile, LATEST_DOCS } from "../src/lib/docs/config"
 
 // `npm run dev` compiles /docs and each page's markdown on first visit, so the
 // pages these tests open are requested once up front. A click while a page
@@ -10,7 +11,7 @@ const WARM_UP = [
   siteConfig.quickstart,
   "/docs/features/dsl/",
   "/docs/reference/glossary/",
-  "/api/search",
+  `${DOCS_SEARCH_ROUTE}/${docsSearchFile(LATEST_DOCS)}`,
 ]
 const FIRST_COMPILE = { timeout: 30_000 }
 const RETRY = { timeout: 5_000 }

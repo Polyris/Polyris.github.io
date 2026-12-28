@@ -1,8 +1,8 @@
-// Writes content/docs and public/docs-assets from the polyris docs at the tag
-// polyris-docs.json pins. Runs before `next dev` and `next build`.
+// Writes content/docs and public/docs-assets from the polyris docs at the tags
+// polyris-docs.json pins, a folder per version. Runs before `next dev` and `next build`.
 //
-// The repo at that tag is downloaded once into node_modules/.cache. To preview
-// docs that are not released yet, point POLYRIS_DOCS_DIR at a polyris checkout:
+// The repo at each tag is downloaded once into node_modules/.cache. To preview docs
+// that are not released yet as the latest, point POLYRIS_DOCS_DIR at a polyris checkout:
 //   POLYRIS_DOCS_DIR=../polyris npm run dev
 
 import { execFileSync, spawn } from "node:child_process"
@@ -10,9 +10,9 @@ import fs from "node:fs"
 import path from "node:path"
 import pinned from "../../polyris-docs.json"
 import { siteConfig } from "../../src/config/site"
-import { DOCS_REPO_URL } from "../../src/lib/docs/config"
+import { DOCS_REPO_URL, DOCS_VERSIONS, type DocsVersion } from "../../src/lib/docs/config"
 import { listFiles } from "../lib/list-files"
-import { ASSETS_ROUTE, type RepoFiles, transformDocs } from "./transform"
+import { ASSETS_ROUTE, type RepoFiles, transformDocs, type TransformResult } from "./transform"
 
 const ROOT = path.resolve(__dirname, "../..")
 const CONTENT_DIR = path.join(ROOT, "content/docs")
@@ -55,47 +55,58 @@ async function download(repo: string, tag: string, dest: string): Promise<void> 
   fs.renameSync(partial, dest)
 }
 
-async function sourceFiles(): Promise<{ dir: string; paths: string[]; label: string }> {
-  const local = process.env.POLYRIS_DOCS_DIR
+/** The version's docs as files: the repo at its tag, or for the latest a local checkout. */
+async function sourceFiles({ tag, latest }: DocsVersion): Promise<{
+  dir: string
+  paths: string[]
+  label: string
+}> {
+  const local = latest ? process.env.POLYRIS_DOCS_DIR : undefined
   if (local) {
     const dir = path.resolve(local)
     return { dir, paths: listCheckout(dir), label: `${dir} (POLYRIS_DOCS_DIR)` }
   }
-  const dir = path.join(CACHE_DIR, pinned.tag)
+  const dir = path.join(CACHE_DIR, tag)
   if (!fs.existsSync(dir)) {
-    console.log(`docs: downloading ${pinned.repo}@${pinned.tag}`)
-    await download(pinned.repo, pinned.tag, dir)
+    console.log(`docs: downloading ${pinned.repo}@${tag}`)
+    await download(pinned.repo, tag, dir)
   }
-  return { dir, paths: listFiles(dir), label: `${pinned.repo}@${pinned.tag}` }
+  return { dir, paths: listFiles(dir), label: `${pinned.repo}@${tag}` }
 }
 
-async function main(): Promise<void> {
-  const { dir, paths, label } = await sourceFiles()
+interface PreparedDocs {
+  version: DocsVersion
+  /** Where the version's files are read from */
+  dir: string
+  label: string
+  result: TransformResult
+}
+
+async function transformVersion(version: DocsVersion): Promise<PreparedDocs> {
+  const { dir, paths, label } = await sourceFiles(version)
   const repo: RepoFiles = {
     paths: new Set(paths),
     read: (repoPath) => fs.readFileSync(path.join(dir, repoPath), "utf8"),
   }
-  const result = transformDocs(repo, { repoUrl: DOCS_REPO_URL, tag: pinned.tag })
-  // The site's own links into /docs (the header, the landing page) must lead to pages.
-  const siteLinks = [siteConfig.docs, siteConfig.quickstart, ...Object.values(siteConfig.docsPages)]
-  for (const url of siteLinks) {
-    if (!result.urls.includes(url)) {
-      result.errors.push(`src/config/site.ts: "${url}" is not a docs page at ${pinned.tag}`)
+  const result = transformDocs(repo, { repoUrl: DOCS_REPO_URL, version })
+  if (version.latest) {
+    // The site's own links into /docs (the header, the landing page) must lead to pages.
+    const { docs, quickstart, docsPages } = siteConfig
+    for (const url of [docs, quickstart, ...Object.values(docsPages)]) {
+      if (!result.urls.includes(url)) {
+        result.errors.push(`src/config/site.ts: "${url}" is not a docs page at ${version.tag}`)
+      }
     }
   }
-  if (result.errors.length > 0) {
-    console.error(`docs: ${result.errors.length} problem(s) in ${label}:`)
-    for (const error of result.errors) console.error(`  ${error}`)
-    process.exit(1)
-  }
+  return { version, dir, label, result }
+}
 
-  fs.rmSync(CONTENT_DIR, { recursive: true, force: true })
+function write({ version, dir, label, result }: PreparedDocs): void {
   for (const file of result.files) {
-    const target = path.join(CONTENT_DIR, file.path)
+    const target = path.join(CONTENT_DIR, version.folder, file.path)
     fs.mkdirSync(path.dirname(target), { recursive: true })
     fs.writeFileSync(target, file.content)
   }
-  fs.rmSync(ASSETS_DIR, { recursive: true, force: true })
   for (const asset of result.assets) {
     const target = path.join(PUBLIC_DIR, asset.to)
     fs.mkdirSync(path.dirname(target), { recursive: true })
@@ -103,6 +114,25 @@ async function main(): Promise<void> {
   }
   const pages = result.files.filter((f) => f.path.endsWith(".md")).length
   console.log(`docs: ${pages} pages and ${result.assets.length} asset(s) from ${label}`)
+}
+
+async function main(): Promise<void> {
+  const prepared = await Promise.all(DOCS_VERSIONS.map(transformVersion))
+  const failed = prepared.filter(({ result }) => result.errors.length > 0)
+  for (const { label, result } of failed) {
+    console.error(`docs: ${result.errors.length} problem(s) in ${label}:`)
+    for (const error of result.errors) console.error(`  ${error}`)
+  }
+  if (failed.length > 0) process.exit(1)
+
+  fs.rmSync(CONTENT_DIR, { recursive: true, force: true })
+  fs.rmSync(ASSETS_DIR, { recursive: true, force: true })
+  for (const docs of prepared) write(docs)
+  // The order of the version menu.
+  fs.writeFileSync(
+    path.join(CONTENT_DIR, "meta.json"),
+    JSON.stringify({ pages: DOCS_VERSIONS.map((version) => version.folder) }),
+  )
 }
 
 main().catch((error: unknown) => {

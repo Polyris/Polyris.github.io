@@ -1,9 +1,11 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest"
 import { type RepoFiles, transformDocs } from "../../scripts/docs/transform"
+import { docsVersion } from "@/lib/docs/config"
 
-const OPTIONS = { repoUrl: "https://github.com/Polyris/polyris", tag: "v9.9.9" }
-const BLOB = "https://github.com/Polyris/polyris/blob/v9.9.9"
+const REPO_URL = "https://github.com/Polyris/polyris"
+const OPTIONS = { repoUrl: REPO_URL, version: docsVersion("v9.9.9", { latest: true }) }
+const BLOB = `${REPO_URL}/blob/v9.9.9`
 
 const INDEX = `# polyris Documentation
 
@@ -110,6 +112,8 @@ describe("transformDocs", () => {
 
   it("builds the sidebar from the index's sections, leaving out Contributing", () => {
     expect(JSON.parse(file(result, "meta.json"))).toEqual({
+      title: "9.9 (latest)",
+      root: "version",
       pages: [
         "index",
         "---Getting started---",
@@ -346,5 +350,57 @@ describe("transformDocs", () => {
       'docs/getting-started/QUICKSTART.md: no "# Title" heading',
       'docs/README.md: "reference/CLI.md" does not exist at v9.9.9',
     ])
+  })
+})
+
+describe("transformDocs for an older version", () => {
+  const INSTALLER = `curl -fsSL ${REPO_URL}/releases/latest/download/install.sh`
+  const older = (files: Record<string, string> = {}) =>
+    transformDocs(repo({ ...BASE, ...files }), {
+      repoUrl: REPO_URL,
+      version: docsVersion("v9.8.7", { latest: false }),
+    })
+
+  it("keeps its links within the version, and on GitHub at its own release", () => {
+    const result = older()
+    expect(result.errors).toEqual([])
+    expect(result.urls).toEqual([
+      "/docs/9.8/",
+      "/docs/9.8/getting-started/quickstart/",
+      "/docs/9.8/features/dsl/",
+      "/docs/9.8/features/glossary/",
+    ])
+    const dsl = file(result, "features/dsl.md")
+    expect(dsl).toContain("[glossary](/docs/9.8/features/glossary/#a-run)")
+    expect(dsl).toContain("[Index](/docs/9.8/)")
+    expect(dsl).toContain(`[Deploy code](${REPO_URL}/blob/v9.8.7/polyris/deploy.py#L10)`)
+  })
+
+  it("serves its images apart from the latest version's", () => {
+    const result = older()
+    expect(file(result, "features/dsl.md")).toContain(
+      "![The engine](/docs-assets/9.8/docs/features/engine.svg)",
+    )
+    expect(result.assets).toEqual([
+      { from: "docs/features/engine.svg", to: "docs-assets/9.8/docs/features/engine.svg" },
+    ])
+  })
+
+  it("installs its own release, unless the command names one", () => {
+    const body = `# Quickstart\n\n${INSTALLER} | bash\n${INSTALLER} | POLYRIS_REF=v9.7.0 bash\n`
+    const files = { "docs/getting-started/QUICKSTART.md": body }
+    const quickstartOf = (result: ReturnType<typeof transformDocs>) =>
+      file(result, "getting-started/quickstart.md")
+
+    expect(quickstartOf(older(files))).toContain(
+      `${INSTALLER} | POLYRIS_REF=v9.8.7 bash\n${INSTALLER} | POLYRIS_REF=v9.7.0 bash\n`,
+    )
+    expect(quickstartOf(transformDocs(repo({ ...BASE, ...files }), OPTIONS))).toContain(
+      body.slice(14),
+    )
+  })
+
+  it("accepts a .md file its index misses: a release cannot be corrected", () => {
+    expect(older({ "docs/how-to/internal.md": "# Internal\n" }).errors).toEqual([])
   })
 })

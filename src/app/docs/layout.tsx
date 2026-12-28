@@ -7,8 +7,12 @@ import { ContactDialog } from "@/components/marketing/contact-dialog"
 import { SiteLogo } from "@/components/marketing/site-logo"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { siteConfig } from "@/config/site"
-import { DOCS_REPO_URL, DOCS_TAG } from "@/lib/docs/config"
+import { DOCS_VERSIONS, docsReleaseUrl, LATEST_DOCS } from "@/lib/docs/config"
 import { source } from "@/lib/docs/source"
+
+// With older versions, Fumadocs opens the sidebar with a menu of them (the folders of
+// content/docs); alone, the latest names its release there.
+const HAS_OLDER_VERSIONS = DOCS_VERSIONS.length > 1
 
 function DocsNavTitle() {
   return (
@@ -19,15 +23,15 @@ function DocsNavTitle() {
   )
 }
 
-function DocsVersion() {
+function DocsRelease() {
   return (
     <a
-      href={`${DOCS_REPO_URL}/releases/tag/${DOCS_TAG}`}
+      href={docsReleaseUrl(LATEST_DOCS)}
       target="_blank"
       rel="noopener noreferrer"
       className="text-muted-foreground hover:text-foreground px-2 font-mono text-xs transition-colors"
     >
-      polyris {DOCS_TAG}
+      polyris {LATEST_DOCS.tag}
     </a>
   )
 }
@@ -45,7 +49,11 @@ export default function Layout({ children }: { children: ReactNode }) {
           { type: "custom", children: <ContactDialog /> },
         ]}
         slots={{ themeSwitch: ThemeToggle }}
-        sidebar={{ banner: <DocsVersion />, components: { Separator: SidebarSeparator } }}
+        tabs={HAS_OLDER_VERSIONS ? undefined : false}
+        sidebar={{
+          banner: HAS_OLDER_VERSIONS ? undefined : <DocsRelease />,
+          components: { Separator: SidebarSeparator },
+        }}
       >
         {children}
       </DocsLayout>

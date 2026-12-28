@@ -80,7 +80,7 @@ No arbitrary pixel values (`w-[137px]`) unless matching a design asset.
 Use the scale (`gap-4`, `p-6`, `space-y-8`).
 
 **Exception — `/docs` uses Fumadocs UI** (approved 2026-12-10): its notebook layout, sidebar,
-table of contents, search dialog and page components, themed from the shadcn tokens by
+version menu, table of contents, search dialog and page components, themed from the shadcn tokens by
 `fumadocs-ui/css/shadcn.css`. Use them only for `/docs`; everything else on the site stays
 shadcn. The docs must look like the landing page: the header carries the site's own
 `SiteLogo`, `ContactDialog` and `ThemeToggle`, section labels use the landing's
@@ -96,9 +96,10 @@ Every page must render correctly in light and dark. Verify by toggling
 ## Project structure (initial)
 
 ```
-polyris-docs.json       # the polyris repo and tag /docs is built from
+polyris-docs.json       # the polyris repo and the tags /docs is built from, one per version
 scripts/docs/
-  prepare.ts            # downloads polyris at that tag, writes content/docs (predev, prebuild)
+  pin-releases.mjs      # picks those tags from polyris' releases (docs-sync.yml runs it)
+  prepare.ts            # downloads polyris at those tags, writes content/docs (predev, prebuild)
   transform.ts          # pure: sidebar from docs/README.md, titles, link rewriting, checks
 scripts/links/
   check-links.ts        # postbuild: every internal link of out/ leads to a page and anchor
@@ -110,7 +111,7 @@ src/
     layout.tsx          # root layout, fonts, theme provider
     page.tsx            # landing page
     docs/               # /docs: Fumadocs layout and [[...slug]] page
-    api/search/         # static search index for /docs
+    api/search/[file]/  # static search index of each docs version
     (marketing)/        # future marketing routes (pricing, about)
     (platform)/         # future: login, dashboard
   components/
@@ -119,7 +120,7 @@ src/
     marketing/          # landing-specific sections (Hero, Features, CTA)
   lib/
     utils.ts            # cn() and friends
-    docs/               # Fumadocs source loader, sections, docs tag and URLs
+    docs/               # Fumadocs source loader, sections, docs versions and URLs
     code-theme.ts       # the shiki theme of every code panel (landing and /docs)
     dag-code.ts         # Python DSL code sample used in FeaturesShowcase
   __tests__/            # Vitest unit/component tests
@@ -157,23 +158,35 @@ anchors from the README's headings. When polyris ships a minor release, re-check
 ## Docs rules (`/docs`)
 
 **Rule 17 — The docs are polyris' docs, generated at build time.** Their only source is
-`../polyris/docs` (and `GLOSSARY.md`) at the tag in `polyris-docs.json`. `content/docs/` and
+`../polyris/docs` (and `GLOSSARY.md`) at the tags in `polyris-docs.json`. `content/docs/` and
 `public/docs-assets/` are written by `npm run docs:prepare` and gitignored: never edit or
 commit them. To change a page, change it in polyris. A release's docs publish themselves:
-`.github/workflows/docs-sync.yml` checks the latest polyris release on an hourly schedule, which
-GitHub often runs hours late, and, when the site builds on it with every docs check and passes
-the E2E tests, commits the new tag to `main` and deploys; no token is involved. When an E2E test
-fails only because polyris renamed a page or a section, the pull request that corrects the test
-also sets the new tag in `polyris-docs.json`: CI tests the docs at the pinned tag. To hold the
-docs at an older tag, disable that workflow before pinning the tag by hand. To preview docs not
-yet released: `POLYRIS_DOCS_DIR=../polyris npm run dev`.
+`.github/workflows/docs-sync.yml` checks the polyris releases on an hourly schedule, which
+GitHub often runs hours late, and, when the site builds on the new ones with every docs check
+and passes the E2E tests, commits their tags to `main` and deploys; no token is involved. When
+an E2E test fails only because polyris renamed a page or a section, the pull request that
+corrects the test also sets the new tags in `polyris-docs.json`: CI tests the docs at the pinned
+tags. To hold the docs at an older tag, disable that workflow before pinning the tag by hand. To
+preview docs not yet released: `POLYRIS_DOCS_DIR=../polyris npm run dev`.
+
+**Rule 22 — One version of the docs per polyris minor version.** `/docs/` is polyris' newest
+release (`tag`). Each earlier minor version from `oldest` on is at `/docs/<minor>/`, as its own
+last release has it (`older`). `scripts/docs/pin-releases.mjs` keeps `tag` and `older`; to stop
+serving old versions, raise `oldest`, and the next docs-sync run drops them. The version menu is
+Fumadocs' own: `prepare.ts` writes each version to a folder with `"root": "version"`, and the
+menu shows once there are two. An older version is kept for its readers, not for search engines:
+every page opens with a notice that leads to the latest page made from the same polyris file, is
+`noindex`, and is not in the sitemap; its search covers only itself, and its install commands
+name its release. To see the menu while there is one version, set `"older": ["v1.3.2"]` in
+`polyris-docs.json` and do not commit it; `ci.yml` does the same for the menu's E2E tests.
 
 **Rule 18 — The sidebar is `docs/README.md`.** Each `## Section` with a table of links is a
 group, each row a page, URL `/docs/<section>/<file-name>/`; the row's second column is the
 page's description. Every other `.md` file under `docs/` fails the build unless it is in
 `UNPUBLISHED` (`transform.ts`): files polyris keeps out of the index on purpose, for people
 working on polyris itself. A new page therefore never misses the site unnoticed; add a file
-to `UNPUBLISHED` only when it is not written for users. The `Contributing` section stays on
+to `UNPUBLISHED` only when it is not written for users. Only the latest version is checked for
+this: an older release can no longer be corrected. The `Contributing` section stays on
 GitHub (`EXCLUDED_SECTIONS`). `/docs` itself shows the index's introduction
 and then the sections as cards, never the index's tables of file names. A link whose text is a
 published page's file name (`DSL.md`, `DSL.md#trigger-rules`) reads as the page's title
@@ -186,10 +199,11 @@ a link to a path missing at the tag, and an anchor its target lacks: a heading a
 keeps, a section `/docs` shows, or a heading of a Markdown file the link leads to on GitHub. Do not loosen the
 check or skip a file to make the build pass: fix the link in polyris, or keep the previous
 tag until a release has the fix. The site's own links into the docs live in `siteConfig`
-(`docs`, `quickstart`, `docsPages`), and `prepare.ts` fails the build when one is not a page:
-add a new one there, never as a literal in a component. After `next build`, `postbuild`
-checks every internal link of `out/` as rendered (pages, files and anchor ids), so a change in
-how Fumadocs makes anchors, or a broken link anywhere on the site, also stops the build.
+(`docs`, `quickstart`, `docsPages`), and `prepare.ts` fails the build when one is not a page
+of the latest version: add a new one there, never as a literal in a component. After
+`next build`, `postbuild` checks every internal link of `out/` as rendered (pages, files and
+anchor ids), so a change in how Fumadocs makes anchors, or a broken link anywhere on the site,
+also stops the build.
 
 ## React component rules
 
