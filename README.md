@@ -21,7 +21,7 @@ npm run lint && npm run typecheck && npm run build && npm run test:run
 
 ## The docs
 
-The pages under `/docs` are not in this repository. Each build generates them from the [`docs/` folder of polyris](https://github.com/Polyris/polyris/tree/main/docs), at the release named in `polyris-docs.json`. To change a page, change it there; an hourly workflow picks up the docs of each new polyris release.
+The pages under `/docs` are not in this repository. Each build generates them from the [`docs/` folder of polyris](https://github.com/Polyris/polyris/tree/main/docs), at the releases named in `polyris-docs.json`: the newest one, and the last one of each earlier minor version, which the version menu lists. To change a page, change it there; an hourly workflow picks up the docs of each new polyris release.
 
 To preview docs that are not released yet, with polyris checked out next to this repository:
 

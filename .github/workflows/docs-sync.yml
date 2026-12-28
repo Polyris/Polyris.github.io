@@ -1,11 +1,12 @@
 name: Sync polyris docs
 
 # Publishes the docs of each polyris release at /docs, with no token: this asks
-# GitHub for the latest polyris release (a public repo). When it is not the tag
-# polyris-docs.json pins, it builds the site on it with every docs check
-# (prebuild and postbuild) and runs the E2E tests, then commits the new tag to
-# main and starts the deploy. A failed check leaves main and the site as they
-# are; the run shows what failed and keeps the Playwright report for 7 days.
+# GitHub for the polyris releases (a public repo). When polyris-docs.json does not
+# pin the newest one, or the newest one of an earlier version it lists, it builds
+# the site on them with every docs check (prebuild and postbuild) and runs the E2E
+# tests, then commits the new tags to main and starts the deploy. A failed check
+# leaves main and the site as they are; the run shows what failed and keeps the
+# Playwright report for 7 days.
 #
 # The schedule is hourly, but GitHub often starts it hours late, and disables it
 # after 60 days without a commit to the repo. A manual run (Actions → Sync
@@ -17,7 +18,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write # commit the new tag to main
+  contents: write # commit the new tags to main
   actions: write # start deploy.yml: a push made with this token starts no workflow
 
 concurrency:
@@ -35,21 +36,22 @@ jobs:
         with:
           ref: main
 
-      - name: Compare the latest polyris release with the pinned tag
+      # All releases, not GitHub's "latest" alone: several may have come since the last
+      # run, and a patch of an earlier version is never the latest.
+      - name: Compare the polyris releases with the pinned tags
         id: release
         run: |
           repo=$(jq -r .repo polyris-docs.json)
-          pinned=$(jq -r .tag polyris-docs.json)
-          latest=$(gh api "repos/$repo/releases/latest" --jq .tag_name)
-          echo "Pinned: $pinned. Latest release of $repo: $latest."
-          if [ "$latest" = "$pinned" ]; then
+          releases=$(gh api --paginate "repos/$repo/releases?per_page=100" \
+            --jq '.[] | select((.draft or .prerelease) | not) | .tag_name')
+          new=$(node scripts/docs/pin-releases.mjs <<< "$releases")
+          echo "Docs of $repo: $(jq -r '[.tag] + .older | join(", ")' polyris-docs.json). New: ${new:-none}."
+          if [ -z "$new" ]; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          jq --arg tag "$latest" '.tag = $tag' polyris-docs.json > polyris-docs.json.new
-          mv polyris-docs.json.new polyris-docs.json
           echo "changed=true" >> "$GITHUB_OUTPUT"
-          echo "tag=$latest" >> "$GITHUB_OUTPUT"
+          echo "tags=$new" >> "$GITHUB_OUTPUT"
 
       - if: steps.release.outputs.changed == 'true'
         uses: actions/setup-node@v4
@@ -60,12 +62,12 @@ jobs:
       - if: steps.release.outputs.changed == 'true'
         run: npm ci
 
-      - name: Build on the new tag, with every docs check
+      - name: Build on the new tags, with every docs check
         if: steps.release.outputs.changed == 'true'
         run: npm run build
 
       # ci.yml runs them on pull requests only, and this commits straight to main.
-      - name: Run the E2E tests on the new tag
+      - name: Run the E2E tests on the new tags
         id: e2e
         if: steps.release.outputs.changed == 'true'
         run: |
@@ -80,13 +82,13 @@ jobs:
           path: playwright-report/
           retention-days: 7
 
-      - name: Commit the new tag to main and deploy
+      - name: Commit the new tags to main and deploy
         if: steps.release.outputs.changed == 'true'
         env:
-          TAG: ${{ steps.release.outputs.tag }}
+          TAGS: ${{ steps.release.outputs.tags }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Publish the polyris $TAG docs" -- polyris-docs.json
+          git commit -m "Publish the polyris $TAGS docs" -- polyris-docs.json
           git push origin HEAD:main
           gh workflow run deploy.yml --ref main

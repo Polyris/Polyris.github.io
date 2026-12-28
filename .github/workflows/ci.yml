@@ -44,6 +44,14 @@ jobs:
           cache: "npm"
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      # /docs has a version menu only once polyris-docs.json lists an older version.
+      # Until then this job adds the docs of v1.3.2, which are never deployed, so that
+      # docs-sync.yml is not the first to build and test two versions.
+      - name: Add an older version of the docs
+        run: |
+          jq 'if .older == [] then .older = ["v1.3.2"] else . end' polyris-docs.json > pinned.json
+          mv pinned.json polyris-docs.json
+      - run: npm run build
       - run: npm run test:e2e
       - name: Upload Playwright report
         if: failure()
